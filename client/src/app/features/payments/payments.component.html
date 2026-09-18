@@ -1,0 +1,72 @@
+<main class="payments-page">
+  <section class="hero-card">
+    <div class="title-block">
+      <p class="eyebrow">Payment Workflow</p>
+      <h1>Manage Payments</h1>
+      <p class="subtitle">Create incoming payments and verify them from a unified workflow.</p>
+    </div>
+    <button type="button" class="ghost-btn" (click)="goBack()">Back to List</button>
+  </section>
+
+  <p class="alert" *ngIf="message()">{{ message() }}</p>
+
+  <section class="form-card">
+    <h3 class="section-title">Create Payment</h3>
+    <form [formGroup]="form" (ngSubmit)="createPayment()" class="form-grid" novalidate>
+      <div class="field">
+        <label for="sale_id">Sale ID <span>*</span></label>
+        <input id="sale_id" type="number" formControlName="sale_id" placeholder="Enter sale id" />
+      </div>
+      <div class="field">
+        <label for="amount">Amount <span>*</span></label>
+        <input id="amount" type="number" formControlName="amount" placeholder="Enter amount" />
+      </div>
+      <div class="field">
+        <label for="payment_date">Payment Date <span>*</span></label>
+        <input id="payment_date" type="date" formControlName="payment_date" />
+      </div>
+      <div class="field">
+        <label for="payment_method">Payment Method <span>*</span></label>
+        <select id="payment_method" formControlName="payment_method">
+          <option value="CASH">CASH</option>
+          <option value="CHEQUE">CHEQUE</option>
+          <option value="WIRE_TRANSFER">WIRE_TRANSFER</option>
+          <option value="UPI">UPI</option>
+          <option value="CREDIT_CARD">CREDIT_CARD</option>
+        </select>
+      </div>
+      <div class="field field-wide">
+        <label for="transaction_ref">Transaction Reference</label>
+        <input id="transaction_ref" type="text" formControlName="transaction_ref" placeholder="Optional transaction reference" />
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn-primary">Create Payment</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="form-card">
+    <h3 class="section-title">Verify Payment</h3>
+    <form [formGroup]="verifyForm" (ngSubmit)="verifyPayment()" class="form-grid" novalidate>
+      <div class="field">
+        <label for="payment_id">Payment ID <span>*</span></label>
+        <input id="payment_id" type="number" formControlName="payment_id" placeholder="Enter payment id" />
+      </div>
+      <div class="field">
+        <label for="verified_amount">Verified Amount <span>*</span></label>
+        <input id="verified_amount" type="number" formControlName="verified_amount" placeholder="Enter verified amount" />
+      </div>
+      <div class="field">
+        <label for="verified_date">Verified Date <span>*</span></label>
+        <input id="verified_date" type="date" formControlName="verified_date" />
+      </div>
+      <div class="field">
+        <label for="verify_notes">Notes</label>
+        <input id="verify_notes" type="text" formControlName="notes" placeholder="Add verification notes" />
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn-primary">Verify Payment</button>
+      </div>
+    </form>
+  </section>
+</main>

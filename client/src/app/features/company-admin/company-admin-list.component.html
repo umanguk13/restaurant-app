@@ -1,0 +1,19 @@
+<section class="panel head">
+  <h2>Company Admin</h2>
+  <div>
+    <button type="button" (click)="openUsers()">Users</button>
+    <button type="button" (click)="openCreateUser()">Create User</button>
+    <button type="button" (click)="openManage()">Operations</button>
+  </div>
+</section>
+
+<section class="three-col">
+  <article class="panel">
+    <h3>Agents</h3>
+    <pre>{{ agents() | json }}</pre>
+  </article>
+  <article class="panel">
+    <h3>Units</h3>
+    <pre>{{ units() | json }}</pre>
+  </article>
+</section>

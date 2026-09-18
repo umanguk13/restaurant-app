@@ -1,0 +1,51 @@
+<section class="hero-card">
+  <div>
+    <p class="eyebrow">Company Admin</p>
+    <h2>Users</h2>
+    <p class="subtitle">View all users and their assigned roles.</p>
+  </div>
+  <div class="actions-row">
+    <select *ngIf="companies().length" aria-label="Select company" [value]="selectedCompanyId() ?? 0" (change)="selectCompany($any($event.target).value)">
+      <option value="0">All Companies</option>
+      <option *ngFor="let company of companies()" [value]="company.company_id">{{ company.company_name }}</option>
+    </select>
+    <button type="button" class="primary-btn" (click)="openCreate()">Create User</button>
+  </div>
+</section>
+
+<p class="message" *ngIf="message()">{{ message() }}</p>
+
+<section class="table-card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Username</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let user of users()">
+          <td>{{ user.user_id }}</td>
+          <td>{{ user.full_name }}</td>
+          <td>{{ user.username }}</td>
+          <td>{{ user.role_name }}</td>
+          <td>{{ user.status }}</td>
+          <td>{{ user.created_at }}</td>
+          <td>
+            <button type="button" class="edit-btn" (click)="openEdit(user)">Update</button>
+            <button type="button" class="delete-btn" (click)="remove(user)">Delete</button>
+          </td>
+        </tr>
+        <tr *ngIf="users().length === 0">
+          <td colspan="7" class="empty-row">No users found.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

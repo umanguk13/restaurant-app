@@ -1,0 +1,19 @@
+<section class="panel head">
+  <h2>Documents</h2>
+  <button type="button" (click)="openManage()">Create / Update</button>
+</section>
+
+<section class="panel">
+  <h3>Document Records</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Document</th><th>Type</th><th>Sale</th><th>Notes</th><th>Created</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let document of documents()">
+          <td>{{ document.document_id }}</td><td>{{ document.document_name }}</td><td>{{ document.document_type || '-' }}</td><td>{{ document.sale_id || '-' }}</td><td>{{ document.notes || '-' }}</td><td>{{ document.created_at || '-' }}</td>
+        </tr>
+        <tr *ngIf="documents().length === 0"><td colspan="6" class="empty-row">No document records found.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

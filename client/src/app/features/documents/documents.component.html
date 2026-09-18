@@ -1,0 +1,47 @@
+<main class="documents-page">
+  <section class="hero-card">
+    <div class="title-block">
+      <p class="eyebrow">Document Workflow</p>
+      <h1>Manage Documents</h1>
+      <p class="subtitle">Upload and organize agreements, receipts, invoices, and registration files.</p>
+    </div>
+    <button type="button" class="ghost-btn" (click)="goBack()">Back to List</button>
+  </section>
+
+  <p class="alert" *ngIf="message()">{{ message() }}</p>
+
+  <section class="form-card">
+    <h3 class="section-title">Upload Document</h3>
+    <form [formGroup]="form" (ngSubmit)="create()" class="form-grid" novalidate>
+      <div class="field">
+        <label for="document_name">Document Name <span>*</span></label>
+        <input id="document_name" formControlName="document_name" placeholder="Enter document name" />
+      </div>
+      <div class="field">
+        <label for="document_type">Document Type <span>*</span></label>
+        <select id="document_type" formControlName="document_type">
+          <option value="AGREEMENT">AGREEMENT</option>
+          <option value="INVOICE">INVOICE</option>
+          <option value="RECEIPT">RECEIPT</option>
+          <option value="REGISTRATION">REGISTRATION</option>
+          <option value="OTHER">OTHER</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sale_id">Sale ID</label>
+        <input id="sale_id" type="number" formControlName="sale_id" placeholder="Optional sale id" />
+      </div>
+      <div class="field">
+        <label for="file_url">File URL <span>*</span></label>
+        <input id="file_url" formControlName="file_url" placeholder="Enter file url" />
+      </div>
+      <div class="field field-wide">
+        <label for="notes">Notes</label>
+        <input id="notes" formControlName="notes" placeholder="Add notes" />
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn-primary">Upload Document</button>
+      </div>
+    </form>
+  </section>
+</main>

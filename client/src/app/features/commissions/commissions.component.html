@@ -1,0 +1,27 @@
+<section class="panel">
+  <h2>Commissions</h2>
+  <form [formGroup]="payForm" (ngSubmit)="pay()" class="form-grid">
+    <input type="number" formControlName="commission_id" placeholder="Commission ID" />
+    <input type="date" formControlName="paid_date" />
+    <input formControlName="payment_method" placeholder="Payment method" />
+    <input formControlName="transaction_ref" placeholder="Transaction ref" />
+    <input formControlName="notes" placeholder="Notes" />
+    <button type="submit">Mark as Paid</button>
+  </form>
+  <p class="msg" *ngIf="message()">{{ message() }}</p>
+</section>
+
+<section class="panel">
+  <h3>Commission Records</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Sale</th><th>Agent</th><th>Commission</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let commission of commissions()">
+          <td>{{ commission.commission_id }}</td><td>{{ commission.sale_id }}</td><td>{{ commission.agent_id }}</td><td>{{ commission.commission_amount || 0 | number }}</td><td>{{ commission.payout_status || 'PENDING' }}</td>
+        </tr>
+        <tr *ngIf="commissions().length === 0"><td colspan="5" class="empty-row">No commission records found.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

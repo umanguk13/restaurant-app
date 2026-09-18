@@ -1,0 +1,28 @@
+<main class="access-page">
+  <section class="hero-card">
+    <div>
+      <p class="eyebrow">Company Access</p>
+      <h1>{{ companyName() }}</h1>
+      <p class="subtitle">Choose which features this company can use.</p>
+    </div>
+    <button type="button" class="secondary-btn" (click)="goBack()">Back to Companies</button>
+  </section>
+
+  <p class="message" *ngIf="message()">{{ message() }}</p>
+
+  <section class="table-card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Feature</th><th>Access</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let feature of features()">
+            <td><strong>{{ feature.name }}</strong><small>{{ feature.permissions.length }} permissions</small></td>
+            <td><label class="toggle-cell"><input type="checkbox" [checked]="hasAll(feature)" (change)="toggle(feature)" /><span class="switch" aria-hidden="true"></span><span>{{ hasAll(feature) ? 'Enabled' : 'Disabled' }}</span></label></td>
+          </tr>
+          <tr *ngIf="!loading() && features().length === 0"><td colspan="2" class="empty-row">No features configured.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="actions"><button type="button" class="secondary-btn" (click)="goBack()">Cancel</button><button type="button" class="primary-btn" [disabled]="saving() || loading()" (click)="save()">{{ saving() ? 'Saving...' : 'Save Access' }}</button></div>
+  </section>
+</main>

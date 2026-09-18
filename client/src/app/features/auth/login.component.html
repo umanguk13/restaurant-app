@@ -1,0 +1,25 @@
+<section class="login-screen">
+  <div class="brand-panel">
+    <p class="eyebrow">Infraspace ERP</p>
+    <h1>Real Estate Command Center</h1>
+    <p>Operations, inquiries, sales, accounts, and reporting in one workspace.</p>
+  </div>
+
+  <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
+    <h2>Sign in</h2>
+
+    <label>
+      <span>Username</span>
+      <input type="text" formControlName="username" placeholder="admin" />
+    </label>
+
+    <label>
+      <span>Password</span>
+      <input type="password" formControlName="password" placeholder="password123" />
+    </label>
+
+    <p class="error" *ngIf="errorMessage()">{{ errorMessage() }}</p>
+
+    <button type="submit" [disabled]="loading()">{{ loading() ? 'Signing in...' : 'Login' }}</button>
+  </form>
+</section>
