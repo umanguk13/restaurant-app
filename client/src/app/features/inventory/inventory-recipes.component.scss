@@ -1,0 +1,25 @@
+.recipes-workspace { display: grid; gap: 1rem; }
+.recipes-header, .recipe-list > header, .recipe-actions { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.recipes-header h2, .recipe-list h3, .recipe-editor h3 { margin: 0; }
+.recipes-header p { margin: .25rem 0 0; color: var(--text-muted, #667085); }
+.recipes-grid { display: grid; grid-template-columns: minmax(16rem, .8fr) minmax(24rem, 1.4fr); gap: 1rem; align-items: start; }
+.recipe-list, .recipe-editor, .recipe-actions-panel { padding: 1rem; }
+.recipe-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, .7fr) auto; gap: .5rem; align-items: end; }
+.recipe-filters label { display: grid; gap: .3rem; }
+.recipe-pagination { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.recipe-pagination span { color: var(--text-muted, #667085); font-size: .75rem; }
+.recipe-detail { display: grid; gap: .5rem; padding: 1rem; }
+.recipe-detail ul { margin: 0; padding-left: 1.25rem; }
+.recipe-list-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .75rem 0; border: 0; border-bottom: 1px solid var(--border-color, #e4e7ec); background: transparent; text-align: left; cursor: pointer; }
+.recipe-list-row span:first-child, .preview-row { display: grid; gap: .2rem; }
+.recipe-list-row small, .preview-row small, .helper-text { color: var(--text-muted, #667085); }
+.recipe-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.recipe-fields label, .component-editor label, .recipe-actions label { display: grid; gap: .3rem; }
+.recipe-editor input, .recipe-editor select, .recipe-actions input { min-width: 0; padding: .5rem; }
+.component-editor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; padding: .75rem 0; border-bottom: 1px solid var(--border-color, #e4e7ec); }
+.recipe-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: .75rem; }
+.preview-lines { display: grid; gap: .5rem; margin-top: .75rem; }
+.preview-row { grid-template-columns: 1fr auto; padding: .6rem 0; border-bottom: 1px solid var(--border-color, #e4e7ec); }
+.preview-row small { grid-column: 1 / -1; }
+@media (max-width: 900px) { .recipes-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .recipe-fields, .component-editor, .recipe-filters { grid-template-columns: 1fr; } }

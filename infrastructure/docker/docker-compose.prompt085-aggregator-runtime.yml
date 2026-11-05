@@ -1,0 +1,61 @@
+name: restaurant-prompt085-aggregator
+services:
+  prompt085-postgres:
+    image: postgres:18-alpine
+    container_name: restaurant_prompt085_postgres
+    labels:
+      com.restaurant.test-purpose: prompt085-aggregator-runtime
+    environment:
+      POSTGRES_DB: restaurant_prompt085_claim_fencing
+      POSTGRES_USER: prompt085_runtime
+      POSTGRES_PASSWORD: ${PROMPT085_DB_PASSWORD:?Use the Prompt 085 provisioning script}
+    volumes:
+      - prompt085_data:/var/lib/postgresql
+    networks: [prompt085_internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+    restart: "no"
+  runner:
+    image: restaurant-prompt085-runtime:local
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.prompt085-runtime
+    container_name: restaurant_prompt085_runner
+    command: ["sleep", "infinity"]
+    labels:
+      com.restaurant.test-purpose: prompt085-aggregator-runtime
+    environment:
+      AGGREGATOR_RUNTIME: "1"
+      AGGREGATOR_CONTAINER_RUNTIME: "1"
+      DB_HOST: prompt085-postgres
+      DB_PORT: "5432"
+      DB_NAME: restaurant_prompt085_claim_fencing
+      DB_USER: prompt085_runtime
+      DB_PASSWORD: ${PROMPT085_DB_PASSWORD:?Use the Prompt 085 provisioning script}
+      DATABASE_URL: ""
+      PROMPT085_PROJECT: restaurant-prompt085-aggregator
+      PROMPT085_RESOURCES_VERIFIED: ${PROMPT085_RESOURCES_VERIFIED:-0}
+      PROMPT085_POSTGRES_CONTAINER_ID: ${PROMPT085_POSTGRES_CONTAINER_ID:-}
+      PROMPT085_SERVER_ADDRESS: ${PROMPT085_SERVER_ADDRESS:-}
+      PROMPT085_SYSTEM_IDENTIFIER: ${PROMPT085_SYSTEM_IDENTIFIER:-}
+      PROMPT085_AUTH_CONTEXT_RUNTIME: ${PROMPT085_AUTH_CONTEXT_RUNTIME:-0}
+    networks: [prompt085_internal]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+networks:
+  prompt085_internal:
+    name: restaurant_prompt085_internal
+    internal: true
+    labels:
+      com.restaurant.test-purpose: prompt085-aggregator-runtime
+volumes:
+  prompt085_data:
+    name: restaurant_prompt085_claim_fencing_data
+    labels:
+      com.restaurant.test-purpose: prompt085-aggregator-runtime

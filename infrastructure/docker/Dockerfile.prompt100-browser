@@ -1,0 +1,8 @@
+FROM mcr.microsoft.com/playwright:v1.56.1-noble
+LABEL com.restaurant.test-purpose="prompt100-restaurant-outlet-browser"
+WORKDIR /app/e2e
+COPY --chown=pwuser:pwuser infrastructure/browser-tests/package.json infrastructure/browser-tests/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY --chown=pwuser:pwuser infrastructure/browser-tests/ ./
+USER pwuser
+CMD ["sh", "-c", "sleep infinity"]

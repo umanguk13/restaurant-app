@@ -1,0 +1,12 @@
+import { Joi } from '../../../shared/validation/validation';
+const uuid = Joi.string().guid({ version: ['uuidv4', 'uuidv5'] });
+export const restaurantListSchema = Joi.object({ page: Joi.number().integer().min(1).optional(), pageSize: Joi.number().integer().min(1).max(100).optional(), search: Joi.string().trim().max(120).optional(), status: Joi.string().optional(), sortBy: Joi.string().trim().max(40).optional(), sortOrder: Joi.string().valid('asc', 'desc').optional() }).unknown(false);
+export const programParamsSchema = Joi.object({ programId: uuid.required() }).unknown(false);
+export const accountParamsSchema = Joi.object({ accountId: uuid.required() }).unknown(false);
+export const rewardParamsSchema = Joi.object({ rewardId: uuid.required() }).unknown(false);
+export const programCreateSchema = Joi.object({ name: Joi.string().trim().min(1).max(200).required(), description: Joi.string().trim().max(500).allow(null, '').optional(), status: Joi.string().valid('ACTIVE', 'INACTIVE').optional(), pointsPerCurrencyUnit: Joi.string().pattern(/^\d+(?:\.\d{1,4})?$/).required(), currencyUnit: Joi.string().trim().max(10).required(), minimumRedeemPoints: Joi.number().integer().min(0).optional(), maximumRedeemPointsPerOrder: Joi.number().integer().min(0).allow(null).optional(), pointExpiryDays: Joi.number().integer().min(0).allow(null).optional(), allowNegativeBalance: Joi.boolean().optional() }).unknown(false);
+export const programUpdateSchema = programCreateSchema.fork(['name', 'pointsPerCurrencyUnit', 'currencyUnit'], (schema) => schema.optional()).min(1);
+export const accountCreateSchema = Joi.object({ customerId: uuid.required(), loyaltyProgramId: uuid.required() }).unknown(false);
+export const pointsSchema = Joi.object({ points: Joi.number().integer().min(1).required(), description: Joi.string().trim().min(1).max(500).required(), referenceId: uuid.allow(null).optional() }).unknown(false);
+export const rewardCreateSchema = Joi.object({ name: Joi.string().trim().min(1).max(200).required(), description: Joi.string().trim().max(500).allow(null, '').optional(), pointsRequired: Joi.number().integer().min(1).required(), status: Joi.string().valid('ACTIVE', 'INACTIVE').optional() }).unknown(false);
+export const rewardUpdateSchema = rewardCreateSchema.fork(['name', 'pointsRequired'], (schema) => schema.optional()).min(1);

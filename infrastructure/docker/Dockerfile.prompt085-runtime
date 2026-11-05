@@ -1,0 +1,14 @@
+FROM node:20-alpine
+LABEL com.restaurant.test-purpose="prompt085-aggregator-runtime"
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN node --version && npm --version \
+    && sha256sum package.json package-lock.json > /tmp/prompt085-manifests.sha256 \
+    && npm ci --legacy-peer-deps --no-audit --no-fund \
+    && sha256sum -c /tmp/prompt085-manifests.sha256 \
+    && node -e "for (const name of ['@napi-rs/nice-linux-' + process.arch + '-musl', '@parcel/watcher-linux-' + process.arch + '-musl', '@esbuild/linux-' + process.arch]) console.log('Installed Linux optional dependency:', name, require(name + '/package.json').version)" \
+    && rm /tmp/prompt085-manifests.sha256
+COPY server ./server
+ENV NODE_ENV=test
+USER node
+CMD ["node", "--import", "tsx", "server/tests/helpers/prompt085-runner.ts"]

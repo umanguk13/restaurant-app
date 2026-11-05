@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!server/
+!server/src/
+!server/src/**
+!server/tests/
+!server/tests/**
+!server/jest.config.cjs
+!server/tsconfig.json
+!server/tsconfig.spec.json
+**/.env
+**/.env.*
+**/node_modules
+**/*.pem
+**/*.key

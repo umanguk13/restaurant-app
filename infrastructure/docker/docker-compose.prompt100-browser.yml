@@ -1,0 +1,138 @@
+name: restaurant-prompt100-browser
+services:
+  prompt100-postgres:
+    image: postgres:18-alpine
+    container_name: restaurant_prompt100_postgres
+    labels:
+      com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+      com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    environment:
+      POSTGRES_DB: restaurant_prompt100_acceptance
+      POSTGRES_USER: prompt100_runtime
+      POSTGRES_PASSWORD: ${PROMPT100_DB_PASSWORD:?Use the Prompt 100 runner}
+    volumes:
+      - prompt100_data:/var/lib/postgresql
+    networks: [prompt100_internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+    restart: "no"
+
+  prompt100-api:
+    image: restaurant-prompt100-api:${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      labels:
+        com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+        com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    container_name: restaurant_prompt100_api
+    labels:
+      com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+      com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    environment:
+      NODE_ENV: test
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DB_HOST: prompt100-postgres
+      DB_PORT: "5432"
+      DB_NAME: restaurant_prompt100_acceptance
+      DB_USER: prompt100_runtime
+      DB_PASSWORD: ${PROMPT100_DB_PASSWORD:?Use the Prompt 100 runner}
+      DATABASE_URL: ""
+      JWT_ACCESS_SECRET: ${PROMPT100_JWT_ACCESS_SECRET:?Use the Prompt 100 runner}
+      JWT_REFRESH_SECRET: ${PROMPT100_JWT_REFRESH_SECRET:?Use the Prompt 100 runner}
+      CORS_ALLOWED_ORIGINS: http://prompt100-frontend:8080
+      OPENAPI_ENABLED: "false"
+      LOG_LEVEL: silent
+      REDIS_ENABLED: "false"
+      REALTIME_ENABLED: "false"
+      AGGREGATOR_RETRY_WORKER_ENABLED: "false"
+      DB_POOL_MAX: "5"
+      DB_POOL_MIN: "0"
+    networks: [prompt100_internal]
+    depends_on:
+      prompt100-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      start_period: 30s
+      retries: 30
+    restart: "no"
+
+  prompt100-frontend:
+    image: restaurant-prompt100-frontend:${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.prompt100-frontend
+      labels:
+        com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+        com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    container_name: restaurant_prompt100_frontend
+    labels:
+      com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+      com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    networks: [prompt100_internal]
+    depends_on:
+      prompt100-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: "no"
+
+  prompt100-browser:
+    image: restaurant-prompt100-browser:${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.prompt100-browser
+      labels:
+        com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+        com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    container_name: restaurant_prompt100_browser
+    labels:
+      com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+      com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      BASE_URL: http://prompt100-frontend:8080
+      DB_HOST: prompt100-postgres
+      DB_PORT: "5432"
+      DB_NAME: restaurant_prompt100_acceptance
+      DB_USER: prompt100_runtime
+      DB_PASSWORD: ${PROMPT100_DB_PASSWORD:?Use the Prompt 100 runner}
+      PROMPT100_SYSTEM_IDENTIFIER: ${PROMPT100_SYSTEM_IDENTIFIER:-}
+      PROMPT100_SERVER_ADDRESS: ${PROMPT100_SERVER_ADDRESS:-}
+      PROMPT100_FIXTURE_FILE: /tmp/prompt100-fixtures.json
+    networks: [prompt100_internal]
+    depends_on:
+      prompt100-frontend:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=536870912,mode=1777
+    shm_size: 512mb
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+networks:
+  prompt100_internal:
+    name: restaurant_prompt100_internal
+    internal: true
+    labels:
+      com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+      com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}
+
+volumes:
+  prompt100_data:
+    name: restaurant_prompt100_data
+    labels:
+      com.restaurant.test-purpose: prompt100-restaurant-outlet-browser
+      com.restaurant.prompt100-run-id: ${PROMPT100_RUN_ID:?Use the Prompt 100 runner}

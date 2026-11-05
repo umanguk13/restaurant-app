@@ -1,0 +1,93 @@
+<section class="offline-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Operations</p>
+      <h1>Offline & Sync</h1>
+    </div>
+    <div class="state-controls">
+      <label>Demo state</label>
+      <select [ngModel]="connectionState()" (ngModelChange)="setState($event)">
+        <option value="online">Online</option>
+        <option value="offline">Offline</option>
+        <option value="reconnecting">Reconnecting</option>
+        <option value="degraded">Degraded</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="status-grid">
+    <article class="summary-card">
+      <label>Connection</label>
+      <strong>{{ getConnectionLabel(connectionState()) }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Pending</label>
+      <strong>{{ summary().pending }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Failed</label>
+      <strong>{{ summary().failed }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>PWA</label>
+      <strong>{{ pwaStatus().installed ? 'Installed' : 'Not installed' }}</strong>
+    </article>
+  </div>
+
+  <div class="content-grid">
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Connection status</h2>
+      </div>
+      <div class="detail-list">
+        <div class="detail-row"><span>State</span><strong>{{ getConnectionLabel(connectionState()) }}</strong></div>
+        <div class="detail-row"><span>Last successful connection</span><strong>10:42 AM</strong></div>
+        <div class="detail-row"><span>Pending sync</span><strong>{{ summary().pending }}</strong></div>
+        <div class="detail-row"><span>Failed sync</span><strong>{{ summary().failed }}</strong></div>
+        <div class="detail-row"><span>Last sync</span><strong>11:20 AM</strong></div>
+      </div>
+      <button type="button" class="primary-btn" (click)="retrySync()">Retry sync</button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Offline data</h2>
+      </div>
+      <div class="data-list">
+        <div class="data-row" *ngFor="let item of pendingData()">
+          <span>{{ item.label }}</span>
+          <strong>{{ item.status }}</strong>
+          <small>{{ item.updated }}</small>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Sync queue</h2>
+    </div>
+    <div class="queue-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Transaction</th>
+            <th>Type</th>
+            <th>Outlet</th>
+            <th>Status</th>
+            <th>Attempts</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of syncQueue()">
+            <td>{{ item.id }}</td>
+            <td>{{ item.type }}</td>
+            <td>{{ item.outlet }}</td>
+            <td>{{ item.status }}</td>
+            <td>{{ item.attempts }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>

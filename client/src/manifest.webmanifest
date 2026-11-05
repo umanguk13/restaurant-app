@@ -1,8 +1,8 @@
 {
-  "name": "InfraSpace ERP",
-  "short_name": "InfraERP",
-  "theme_color": "#0f2844",
-  "background_color": "#eef4fb",
+  "name": "RestaurantOS",
+  "short_name": "RestaurantOS",
+  "theme_color": "#f97316",
+  "background_color": "#fff7ed",
   "display": "standalone",
   "scope": "/",
   "start_url": "/",

@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: restaurant_prompt080_postgres
+    labels:
+      com.restaurant.test-purpose: prompt080-aggregator-claim-fencing
+    environment:
+      POSTGRES_DB: restaurant_prompt080_claim_fencing
+      POSTGRES_USER: prompt080_runtime
+      POSTGRES_PASSWORD: ${PROMPT080_DB_PASSWORD:?Set PROMPT080_DB_PASSWORD to a test-only password}
+    ports:
+      - "127.0.0.1:55480:5432"
+    volumes:
+      - prompt080_postgres_data:/var/lib/postgresql
+    networks:
+      - prompt080_isolated
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: "no"
+
+networks:
+  prompt080_isolated:
+    name: restaurant_prompt080_isolated
+    internal: true
+
+volumes:
+  prompt080_postgres_data:
+    name: restaurant_prompt080_claim_fencing_data

@@ -1,0 +1,133 @@
+<section class="aggregator-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Integrations</p>
+      <h1>Delivery aggregators</h1>
+      <p class="muted">Inspect provider mappings and inbound order events for the selected restaurant.</p>
+    </div>
+    <button type="button" class="secondary-button" (click)="load()">Refresh</button>
+  </header>
+
+  <div class="readiness-banner" role="status">
+    <strong>Activation unavailable</strong>
+    <span>No verified provider adapter or approved credential resolver is configured. Zomato and Swiggy remain contract-pending; no live connectivity is enabled.</span>
+  </div>
+
+  <div class="feedback error" *ngIf="actionError()" role="alert">{{ actionError() }}</div>
+  <div class="feedback success" *ngIf="actionSuccess()" role="status">{{ actionSuccess() }}</div>
+
+  <nav class="tabs" aria-label="Aggregator operations">
+    <button type="button" [class.active]="tab() === 'mappings'" (click)="setTab('mappings')">Mappings</button>
+    <button *ngIf="canReadEvents()" type="button" [class.active]="tab() === 'events'" (click)="setTab('events')">External events</button>
+  </nav>
+
+  <section *ngIf="tab() === 'mappings'" class="panel">
+    <h2>Restaurant mappings</h2>
+    <div class="feedback error" *ngIf="mappingError()" role="alert">{{ mappingError() }}</div>
+    <p *ngIf="mappingState() === 'context-required'">Select a restaurant to view integration mappings.</p>
+    <p *ngIf="mappingState() === 'unauthorized'">You do not have permission to view mappings.</p>
+    <p *ngIf="mappingState() === 'loading'" aria-live="polite">Loading mappings…</p>
+    <p *ngIf="mappingState() === 'empty'">No mappings have been configured for this restaurant.</p>
+
+    <form *ngIf="canCreateMapping()" class="mapping-form" (ngSubmit)="createMapping()">
+      <label>
+        Provider
+        <select name="provider" [ngModel]="provider()" (ngModelChange)="provider.set($event)">
+          <option value="ZOMATO">Zomato</option>
+          <option value="SWIGGY">Swiggy</option>
+        </select>
+        <small>{{ providerStatus(provider()) }}</small>
+      </label>
+      <label>
+        External account reference
+        <input name="accountReference" required maxlength="200" autocomplete="off"
+          [ngModel]="externalAccountReference()" (ngModelChange)="externalAccountReference.set($event)">
+      </label>
+      <label *ngIf="!context().outletId">
+        Outlet
+        <select name="outlet" [ngModel]="outletId()" (ngModelChange)="outletId.set($event)">
+          <option value="">Restaurant-wide</option>
+          <option *ngFor="let outlet of outlets()" [value]="outlet.id">{{ outlet.name }}</option>
+        </select>
+      </label>
+      <label>
+        Mode
+        <select name="connectionMode" [ngModel]="connectionMode()" (ngModelChange)="connectionMode.set($event)">
+          <option value="SANDBOX">Sandbox</option>
+          <option value="PRODUCTION">Production</option>
+        </select>
+      </label>
+      <button type="submit" [disabled]="saving() || !externalAccountReference().trim()">Create disabled mapping</button>
+    </form>
+
+    <div class="table-wrap" *ngIf="mappings().length">
+      <table>
+        <thead>
+          <tr><th>Provider / account</th><th>Outlet</th><th>State</th><th>Readiness</th><th>Mode</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let mapping of mappings()">
+            <td><strong>{{ mapping.provider }}</strong><span class="secondary">{{ mapping.externalAccountReference }}</span></td>
+            <td>{{ mapping.outletId ? outletName(mapping.outletId) : 'Restaurant-wide' }}</td>
+            <td>{{ mapping.enabled ? 'Enabled' : 'Disabled' }}</td>
+            <td>{{ mapping.credentialConfigured ? 'Credential reference configured' : 'No credential configured' }} · {{ providerStatus(mapping.provider) }}</td>
+            <td>
+              <select [disabled]="!canUpdateMapping() || saving()" [ngModel]="mapping.connectionMode"
+                (ngModelChange)="updateMode(mapping, $event)" [ngModelOptions]="{standalone: true}">
+                <option value="SANDBOX">Sandbox</option>
+                <option value="PRODUCTION">Production</option>
+              </select>
+            </td>
+            <td>
+              <button *ngIf="mapping.enabled && canUpdateMapping()" type="button" class="secondary-button"
+                [disabled]="saving()" (click)="disableMapping(mapping)">Disable</button>
+              <span *ngIf="!mapping.enabled">Activation blocked until readiness checks pass</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="pagination">
+        <button type="button" class="secondary-button" [disabled]="mappingPage() <= 1" (click)="changePage(-1, 'mappings')">Previous</button>
+        <span>Page {{ mappingPage() }} of {{ mappingTotalPages() }}</span>
+        <button type="button" class="secondary-button" [disabled]="mappingPage() >= mappingTotalPages()" (click)="changePage(1, 'mappings')">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <section *ngIf="tab() === 'events' && canReadEvents()" class="panel">
+    <h2>External events</h2>
+    <p class="muted">The API currently supports pagination only; provider, status, and date filters are not available.</p>
+    <div class="feedback error" *ngIf="eventError()" role="alert">{{ eventError() }}</div>
+    <p *ngIf="eventState() === 'loading'" aria-live="polite">Loading events…</p>
+    <p *ngIf="eventState() === 'empty'">No external events were found.</p>
+    <p *ngIf="eventState() === 'unauthorized'">You do not have permission to view events.</p>
+    <div class="table-wrap" *ngIf="events().length">
+      <table>
+        <thead>
+          <tr><th>Provider / event</th><th>Status</th><th>Received / updated</th><th>Attempts / next retry</th><th>Error</th><th>Order</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let event of events()">
+            <td><strong>{{ event.provider }}</strong><span class="secondary">{{ event.externalAccountReference || 'Unknown account' }} · {{ event.outletId ? outletName(event.outletId) : 'Restaurant-wide' }}</span><span class="secondary">{{ event.externalEventId }} · {{ event.eventType }}</span></td>
+            <td>{{ event.status }}</td>
+            <td><span>Received {{ event.receivedAt | date:'medium' }}</span><span class="secondary">Updated {{ event.updatedAt ? (event.updatedAt | date:'medium') : '—' }}</span></td>
+            <td>{{ event.attemptCount }} / {{ event.maxAttempts }}<span class="secondary">{{ event.nextAttemptAt ? (event.nextAttemptAt | date:'medium') : 'No scheduled retry' }}</span></td>
+            <td>{{ event.lastErrorClass || '—' }} <span *ngIf="event.lastErrorCode">{{ event.lastErrorCode }}</span></td>
+            <td>{{ event.orderId || '—' }}</td>
+            <td>
+              <button *ngIf="canRetryEvents() && isRetryable(event)" type="button"
+                [disabled]="retryingEventId() !== null" (click)="retry(event)">
+                {{ retryingEventId() === event.id ? 'Retrying…' : 'Retry' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="pagination">
+        <button type="button" class="secondary-button" [disabled]="eventPage() <= 1" (click)="changePage(-1, 'events')">Previous</button>
+        <span>Page {{ eventPage() }} of {{ eventTotalPages() }}</span>
+        <button type="button" class="secondary-button" [disabled]="eventPage() >= eventTotalPages()" (click)="changePage(1, 'events')">Next</button>
+      </div>
+    </div>
+  </section>
+</section>

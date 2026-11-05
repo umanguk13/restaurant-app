@@ -1,0 +1,392 @@
+<section class="inventory-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Operations</p>
+      <h1>Inventory</h1>
+      <p>Explicit stock operations for the selected outlet.</p>
+    </div>
+    <button type="button" class="secondary-btn" (click)="refresh()">Refresh</button>
+  </header>
+
+  <div class="state-message" *ngIf="(workspace() === 'stock' || workspace() === 'movements') && state() === 'loading'">Loading inventory from the API...</div>
+  <div class="state-message error" *ngIf="(workspace() === 'stock' || workspace() === 'movements') && state() === 'unauthorized'">{{ error() }}</div>
+  <div class="state-message error" *ngIf="(workspace() === 'stock' || workspace() === 'movements') && state() === 'error'">{{ error() }}</div>
+  <div class="state-message" *ngIf="workspace() === 'stock' && state() === 'empty'">No inventory items are available for this outlet.</div>
+
+  <ng-container>
+    <nav class="workspace-tabs" aria-label="Inventory workspaces">
+      <button type="button" [attr.aria-pressed]="workspace() === 'stock'" (click)="workspace.set('stock')">Stock overview</button>
+      <button type="button" [attr.aria-pressed]="workspace() === 'items'" (click)="workspace.set('items')">Manage items</button>
+      <button type="button" [attr.aria-pressed]="workspace() === 'alerts'" (click)="workspace.set('alerts')">Stock alerts</button>
+      <button type="button" [attr.aria-pressed]="workspace() === 'movements'" (click)="workspace.set('movements')">Movement history</button>
+      <button type="button" [attr.aria-pressed]="workspace() === 'consumptions'" (click)="openConsumptions()">Sale consumption</button>
+      <button type="button" [attr.aria-pressed]="workspace() === 'settings'" (click)="workspace.set('settings')">Replenishment settings</button>
+      <button type="button" [attr.aria-pressed]="workspace() === 'recipes'" (click)="workspace.set('recipes')">Recipes</button>
+    </nav>
+
+    <app-inventory-replenishment *ngIf="workspace() === 'alerts'" mode="alerts"></app-inventory-replenishment>
+    <app-inventory-replenishment *ngIf="workspace() === 'settings'" mode="settings"></app-inventory-replenishment>
+    <app-inventory-item-management *ngIf="workspace() === 'items'"></app-inventory-item-management>
+    <app-inventory-recipes *ngIf="workspace() === 'recipes'"></app-inventory-recipes>
+
+    <section class="movement-workspace" *ngIf="workspace() === 'consumptions'">
+      <h2>Order-linked stock consumption</h2>
+      <p class="state-message" *ngIf="inventoryService.consumptionState() === 'loading'">Loading sale consumption history...</p>
+      <p class="state-message" *ngIf="inventoryService.consumptionState() === 'empty'">No completed orders have consumed inventory at this outlet.</p>
+      <p class="state-message error" *ngIf="inventoryService.consumptionState() === 'unauthorized' || inventoryService.consumptionState() === 'error'">
+        {{ inventoryService.consumptionError() }}
+      </p>
+      <div class="panel" *ngFor="let consumption of inventoryService.consumptions()">
+        <h3>Order {{ consumption.orderId }} · {{ consumption.createdAt | date:'medium' }}</h3>
+        <p>Order → completed consumption → reversal (when applicable) → order status history</p>
+        <a [routerLink]="['/orders', consumption.orderId]">Open order and status history</a>
+        <h4>SALE_CONSUMPTION</h4>
+        <ul>
+          <li *ngFor="let line of consumption.lines">
+            {{ line.menuItemName }} — {{ line.recipeName }} v{{ line.recipeVersion }} —
+            {{ line.inventoryItemName }} ({{ line.sku }}): {{ line.consumedQuantity }} {{ line.consumedUnitCode }}
+          </li>
+        </ul>
+        <ng-container *ngIf="consumption.reversal as reversal">
+          <p>Order inventory consumption has been reversed. The original consumption remains in history.</p>
+          <h4>SALE_CONSUMPTION_REVERSAL · {{ reversal.createdAt | date:'medium' }}</h4>
+          <ul>
+            <li *ngFor="let line of reversal.lines">
+              {{ line.reversedQuantity }} {{ line.unitCode }} restored · source consumption line {{ line.consumptionLineId }}
+            </li>
+          </ul>
+        </ng-container>
+      </div>
+    </section>
+
+    <ng-container *ngIf="workspace() === 'stock' && state() === 'ready'">
+    <div class="summary-grid">
+      <article class="summary-card">
+        <label>Items</label>
+        <strong>{{ summary().totalItems }}</strong>
+      </article>
+      <article class="summary-card">
+        <label>Low stock on page</label>
+        <strong>{{ summary().lowStock }}</strong>
+      </article>
+      <article class="summary-card">
+        <label>Out of stock on page</label>
+        <strong>{{ summary().outOfStock }}</strong>
+      </article>
+    </div>
+
+    <form class="toolbar" (ngSubmit)="applyInventoryFilters()">
+      <div class="filter-group search-box">
+        <label for="inventory-search">Search</label>
+        <input id="inventory-search" type="search" [ngModel]="filters.search()"
+          name="inventorySearch" (ngModelChange)="filters.search.set($event)" placeholder="Search inventory..." />
+      </div>
+      <div class="filter-group">
+        <label for="inventory-category">Category</label>
+        <select id="inventory-category" [ngModel]="filters.category()"
+          name="inventoryCategory" (ngModelChange)="filters.category.set($event)">
+          <option value="All">All categories</option>
+          <option *ngFor="let category of categoryOptions()" [value]="category.id">{{ category.name }}</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="inventory-status">Status</label>
+        <select id="inventory-status" [ngModel]="filters.status()"
+          name="inventoryStatus" (ngModelChange)="filters.status.set($event)">
+          <option *ngFor="let status of statuses" [value]="status">
+            {{ status === 'All' ? 'All' : getStatusLabel(status) }}
+          </option>
+        </select>
+      </div>
+      <button type="submit" class="secondary-btn">Apply filters</button>
+    </form>
+    <p class="state-message error" *ngIf="inventoryService.categoriesError()">
+      Category filters could not be loaded: {{ inventoryService.categoriesError() }}
+    </p>
+
+    <div class="content-grid">
+      <section class="panel list-panel">
+        <div class="panel-header">
+          <h2>Stock overview</h2>
+          <span>{{ inventoryService.inventoryTotal() }} matching items</span>
+        </div>
+        <div class="inventory-table">
+          <div class="table-head">
+            <span>Item</span>
+            <span>On hand</span>
+            <span>Available</span>
+            <span>Reorder</span>
+            <span>Status</span>
+          </div>
+          <button type="button" class="table-row" *ngFor="let item of filteredInventory()"
+            (click)="updateSelected(item)" [attr.aria-pressed]="selectedItem()?.id === item.id">
+            <span class="item-cell">
+              <strong>{{ item.name }}</strong>
+              <small>{{ item.sku }}</small>
+            </span>
+            <span>{{ item.quantityOnHand }} {{ item.unit }}</span>
+            <span>{{ item.quantityAvailable }} {{ item.unit }}</span>
+            <span>{{ item.reorderLevel }} {{ item.unit }}</span>
+            <span class="status-badge" [ngClass]="getStatusClass(getItemStatus(item))">
+              {{ getStatusLabel(getItemStatus(item)) }}
+            </span>
+          </button>
+          <p class="state-message" *ngIf="filteredInventory().length === 0">No items match these filters.</p>
+        </div>
+      </section>
+
+      <nav class="movement-pagination" *ngIf="inventoryService.state() === 'ready' || inventoryService.state() === 'empty'"
+        aria-label="Inventory pages">
+        <button type="button" class="secondary-btn" [disabled]="inventoryService.inventoryPage() <= 1"
+          (click)="loadInventoryPage(inventoryService.inventoryPage() - 1)">Previous</button>
+        <span>Page {{ inventoryService.inventoryPage() }} of {{ inventoryService.inventoryTotalPages() }}</span>
+        <button type="button" class="secondary-btn"
+          [disabled]="inventoryService.inventoryPage() >= inventoryService.inventoryTotalPages()"
+          (click)="loadInventoryPage(inventoryService.inventoryPage() + 1)">Next</button>
+      </nav>
+
+      <aside class="panel detail-panel">
+        <div class="panel-header">
+          <h2>Item details</h2>
+        </div>
+        <ng-container *ngIf="selectedItem() as item">
+          <div class="details-body">
+            <div class="detail-block">
+              <h3>{{ item.name }}</h3>
+              <p>{{ item.categoryName }} · {{ item.sku }}</p>
+            </div>
+            <p class="state-message" *ngIf="inventoryService.stockDetailState() === 'loading'">Loading persisted stock balance...</p>
+            <p class="state-message error" *ngIf="inventoryService.stockDetailState() === 'unauthorized' ||
+              inventoryService.stockDetailState() === 'not-found' || inventoryService.stockDetailState() === 'error'">
+              {{ inventoryService.stockDetailError() }}
+            </p>
+            <div class="detail-grid" *ngIf="inventoryService.stockDetailState() === 'ready' && inventoryService.stockDetail() as balance">
+              <div><label>On hand</label><strong>{{ balance.quantityOnHand }} {{ item.unit }}</strong></div>
+              <div><label>Reserved</label><strong>{{ balance.quantityReserved }} {{ item.unit }}</strong></div>
+              <div><label>Available</label><strong>{{ balance.quantityAvailable }} {{ item.unit }}</strong></div>
+              <div><label>Reorder level</label><strong>{{ item.reorderLevel }} {{ item.unit }}</strong></div>
+              <div><label>Outlet</label><strong>{{ balance.outletId }}</strong></div>
+              <div><label>Status</label><strong>{{ getStatusLabel(getItemStatus(item)) }}</strong></div>
+              <div><label>Average unit cost</label><strong>{{ balance.averageCost | number:'1.2-4' }}</strong></div>
+              <div><label>Last movement</label><strong>{{ balance.lastMovementAt ? (balance.lastMovementAt | date:'medium') : '—' }}</strong></div>
+              <div><label>Balance version</label><strong>{{ balance.version }}</strong></div>
+            </div>
+
+            <form class="consume-form" *ngIf="canConsumeStock()" (ngSubmit)="consumeStock(item)">
+              <h3>Consume Stock</h3>
+              <label for="consume-quantity">Quantity</label>
+              <input id="consume-quantity" name="consumeQuantity" type="number" min="0.000001"
+                step="any" required [ngModel]="consumeQuantity()"
+                (ngModelChange)="setConsumeQuantity($event)" />
+              <label for="consume-reference">Optional manual reference</label>
+              <input id="consume-reference" name="consumeReferenceId" type="text" maxlength="120"
+                [ngModel]="consumeReferenceId()" (ngModelChange)="consumeReferenceId.set($event)"
+                placeholder="Optional note or external reference" />
+              <p class="helper-text">This records explicit operator consumption only. It does not deduct stock from Orders or KOTs.</p>
+              <button type="submit" class="primary-btn" [disabled]="consuming() || !canConsumeStock()">
+                {{ consuming() ? 'Recording...' : 'Consume Stock' }}
+              </button>
+              <p class="state-message error" *ngIf="consumeError()">{{ consumeError() }}</p>
+              <p class="state-message success" *ngIf="consumeSuccess()">{{ consumeSuccess() }}</p>
+            </form>
+
+            <form class="consume-form" *ngIf="canAdjustStock()" (ngSubmit)="adjustStock(item)">
+              <h3>Adjust Stock</h3>
+              <label for="adjustment-direction">Direction</label>
+              <select id="adjustment-direction" name="adjustmentDirection" [ngModel]="adjustmentDirection()"
+                (ngModelChange)="adjustmentDirection.set($event)">
+                <option value="IN">Add stock</option>
+                <option value="OUT">Remove stock</option>
+              </select>
+              <label for="adjustment-quantity">Quantity</label>
+              <input id="adjustment-quantity" name="adjustmentQuantity" type="number" min="0.000001"
+                step="any" required [ngModel]="adjustmentQuantity()"
+                (ngModelChange)="setAdjustmentQuantity($event)" />
+              <label for="adjustment-reason">Reason</label>
+              <input id="adjustment-reason" name="adjustmentReason" type="text" maxlength="500" required
+                [ngModel]="adjustmentReason()" (ngModelChange)="adjustmentReason.set($event)" />
+              <label for="adjustment-cost">Unit cost (for additions)</label>
+              <input id="adjustment-cost" name="adjustmentUnitCost" type="number" min="0" step="any"
+                [disabled]="adjustmentDirection() !== 'IN'" [ngModel]="adjustmentUnitCost()"
+                (ngModelChange)="setAdjustmentUnitCost($event)" />
+              <label for="adjustment-batch">Batch number (optional)</label>
+              <input id="adjustment-batch" name="adjustmentBatchNumber" type="text" maxlength="120"
+                [ngModel]="adjustmentBatchNumber()" (ngModelChange)="adjustmentBatchNumber.set($event)" />
+              <label for="adjustment-lot">Lot number (optional)</label>
+              <input id="adjustment-lot" name="adjustmentLotNumber" type="text" maxlength="120"
+                [ngModel]="adjustmentLotNumber()" (ngModelChange)="adjustmentLotNumber.set($event)" />
+              <label for="adjustment-expiry">Expiry date (optional)</label>
+              <input id="adjustment-expiry" name="adjustmentExpiryDate" type="date"
+                [ngModel]="adjustmentExpiryDate()" (ngModelChange)="adjustmentExpiryDate.set($event)" />
+              <label for="adjustment-notes">Notes (optional)</label>
+              <textarea id="adjustment-notes" name="adjustmentNotes" maxlength="1000"
+                [ngModel]="adjustmentNotes()" (ngModelChange)="adjustmentNotes.set($event)"></textarea>
+              <p class="helper-text">Adjustments are recorded as attributed stock movements. Reserved stock cannot be removed.</p>
+              <button type="submit" class="primary-btn" [disabled]="adjusting() || !canAdjustStock()">
+                {{ adjusting() ? 'Recording...' : 'Record Adjustment' }}
+              </button>
+              <p class="state-message error" *ngIf="adjustmentError()">{{ adjustmentError() }}</p>
+              <p class="state-message success" *ngIf="adjustmentSuccess()">{{ adjustmentSuccess() }}</p>
+            </form>
+
+            <form class="consume-form" *ngIf="canTransferStock() && transferDestinations().length" (ngSubmit)="transferStock(item)">
+              <h3>Transfer Stock</h3>
+              <label for="transfer-destination">Destination outlet</label>
+              <select id="transfer-destination" name="transferDestination"
+                [ngModel]="transferDestinationOutletId()" (ngModelChange)="transferDestinationOutletId.set($event)" required>
+                <option value="">Select outlet</option>
+                <option *ngFor="let outlet of transferDestinations()" [value]="outlet.id">{{ outlet.name }}</option>
+              </select>
+              <label for="transfer-quantity">Quantity</label>
+              <input id="transfer-quantity" name="transferQuantity" type="number" min="0.000001"
+                step="any" required [ngModel]="transferQuantity()" (ngModelChange)="transferQuantity.set($event)" />
+              <label for="transfer-reason">Reason (optional)</label>
+              <input id="transfer-reason" name="transferReason" type="text" maxlength="500"
+                [ngModel]="transferReason()" (ngModelChange)="transferReason.set($event)" />
+              <p class="helper-text">The backend transfers only available stock and records both outlet movements atomically.</p>
+              <button type="submit" class="primary-btn" [disabled]="transferring() || !canTransferStock()">
+                {{ transferring() ? 'Transferring...' : 'Record Transfer' }}
+              </button>
+              <p class="state-message error" *ngIf="transferError()">{{ transferError() }}</p>
+              <p class="state-message success" *ngIf="transferSuccess()">{{ transferSuccess() }}</p>
+            </form>
+
+            <div class="movement-list">
+              <h3>Recent stock movements</h3>
+              <p class="state-message" *ngIf="inventoryService.movementState() === 'loading'">Loading movements...</p>
+              <p class="state-message" *ngIf="inventoryService.movementState() === 'empty'">No stock movements recorded.</p>
+              <p class="state-message error" *ngIf="inventoryService.movementState() === 'error'">
+                {{ inventoryService.movementError() }}
+              </p>
+              <button type="button" class="movement-item" *ngFor="let movement of selectedItemMovements()"
+                (click)="selectMovement(movement)">
+                <div>
+                  <strong>{{ movement.reason }}</strong>
+                  <small>{{ getMovementLabel(movement.type) }} · {{ movement.timestamp | date:'short' }}</small>
+                </div>
+                <span>{{ movement.quantity }} {{ movement.unit }} · {{ movement.balanceBefore }} → {{ movement.balanceAfter }}</span>
+              </button>
+            </div>
+          </div>
+        </ng-container>
+        <p class="state-message" *ngIf="!selectedItem()">Select an inventory item to view stock details.</p>
+      </aside>
+    </div>
+    </ng-container>
+
+    <section class="movement-workspace" *ngIf="workspace() === 'movements' && (state() === 'ready' || state() === 'empty')">
+      <form class="toolbar movement-filters" (ngSubmit)="applyMovementFilters()">
+        <div class="filter-group">
+          <label for="movement-item">Item</label>
+          <select id="movement-item" name="movementItem" [ngModel]="movementFilters.inventoryItemId()"
+            (ngModelChange)="movementFilters.inventoryItemId.set($event)">
+            <option value="">All items</option>
+            <option *ngFor="let item of inventory()" [value]="item.id">{{ item.name }} ({{ item.sku }})</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="movement-type">Movement type</label>
+          <select id="movement-type" name="movementType" [ngModel]="movementFilters.movementType()"
+            (ngModelChange)="movementFilters.movementType.set($event)">
+            <option value="">All types</option>
+            <option *ngFor="let type of movementTypes" [value]="type">{{ getMovementLabel(type) }}</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="movement-reference-type">Reference type</label>
+          <input id="movement-reference-type" name="movementReferenceType" [ngModel]="movementFilters.referenceType()"
+            (ngModelChange)="movementFilters.referenceType.set($event)" />
+        </div>
+        <div class="filter-group">
+          <label for="movement-reference">Reference ID</label>
+          <input id="movement-reference" name="movementReference" [ngModel]="movementFilters.referenceId()"
+            (ngModelChange)="movementFilters.referenceId.set($event)" />
+        </div>
+        <div class="filter-group">
+          <label for="movement-from">From</label>
+          <input id="movement-from" name="movementFrom" type="date" [ngModel]="movementFilters.fromDate()"
+            (ngModelChange)="movementFilters.fromDate.set($event)" />
+        </div>
+        <div class="filter-group">
+          <label for="movement-to">To</label>
+          <input id="movement-to" name="movementTo" type="date" [ngModel]="movementFilters.toDate()"
+            (ngModelChange)="movementFilters.toDate.set($event)" />
+        </div>
+        <div class="filter-group">
+          <label for="movement-batch">Batch number</label>
+          <input id="movement-batch" name="movementBatch" [ngModel]="movementFilters.batchNumber()"
+            (ngModelChange)="movementFilters.batchNumber.set($event)" />
+        </div>
+        <div class="filter-group">
+          <label for="movement-lot">Lot number</label>
+          <input id="movement-lot" name="movementLot" [ngModel]="movementFilters.lotNumber()"
+            (ngModelChange)="movementFilters.lotNumber.set($event)" />
+        </div>
+        <div class="filter-group">
+          <label for="movement-actor">Actor user ID</label>
+          <input id="movement-actor" name="movementActor" [ngModel]="movementFilters.actorUserId()"
+            (ngModelChange)="movementFilters.actorUserId.set($event)" />
+        </div>
+        <button type="submit" class="primary-btn">Apply filters</button>
+      </form>
+
+      <p class="state-message" *ngIf="inventoryService.movementState() === 'loading'">Loading movement history...</p>
+      <p class="state-message" *ngIf="inventoryService.movementState() === 'empty'">No stock movements match these filters.</p>
+      <p class="state-message error" *ngIf="inventoryService.movementState() === 'error'">{{ inventoryService.movementError() }}</p>
+
+      <div class="movement-layout" *ngIf="inventoryService.movementState() === 'ready'">
+        <section class="panel movement-table" aria-label="Stock movement history">
+          <button type="button" class="movement-row" *ngFor="let movement of movements()"
+            [attr.aria-pressed]="selectedMovement()?.id === movement.id" (click)="selectMovement(movement)">
+            <span><strong>{{ movement.itemName }}</strong><small>{{ getMovementLabel(movement.type) }} · {{ movement.timestamp | date:'short' }}</small></span>
+            <span>{{ movement.quantity }} {{ movement.unit }}</span>
+            <span>{{ movement.balanceBefore }} → {{ movement.balanceAfter }}</span>
+          </button>
+        </section>
+        <aside class="panel movement-detail">
+          <h2>Movement details</h2>
+          <ng-container *ngIf="selectedMovement() as movement; else selectMovementMessage">
+            <p class="state-message" *ngIf="inventoryService.movementDetailState() === 'loading'">Loading persisted movement details...</p>
+            <p class="state-message error" *ngIf="inventoryService.movementDetailState() === 'unauthorized' ||
+              inventoryService.movementDetailState() === 'not-found' || inventoryService.movementDetailState() === 'error'">
+              {{ inventoryService.movementDetailError() }}
+            </p>
+            <ng-container *ngIf="inventoryService.movementDetailState() === 'ready' &&
+              inventoryService.selectedMovementDetail() as detail">
+              <dl>
+                <dt>Item</dt><dd>{{ detail.itemName }}</dd>
+                <dt>Type</dt><dd>{{ getMovementLabel(detail.type) }}</dd>
+                <dt>Quantity</dt><dd>{{ detail.quantity }} {{ detail.unit }}</dd>
+                <dt>Balance before / after</dt><dd>{{ detail.balanceBefore }} / {{ detail.balanceAfter }}</dd>
+                <dt>Unit / total cost</dt><dd>{{ detail.unitCost ?? '—' }} / {{ detail.totalCost ?? '—' }}</dd>
+                <dt>Reason</dt><dd>{{ detail.reason || '—' }}</dd>
+                <dt>Reference</dt><dd>{{ detail.referenceType || '—' }} · {{ detail.referenceId || '—' }}</dd>
+                <dt *ngIf="detail.referenceType === 'GOODS_RECEIPT' && detail.referenceId">Source</dt>
+                <dd *ngIf="detail.referenceType === 'GOODS_RECEIPT' && detail.referenceId">
+                  <a [routerLink]="['/procurement']"
+                    [queryParams]="{ section: 'goods-receipts', receiptId: detail.referenceId }">Open goods receipt</a>
+                </dd>
+                <dt>Batch / lot</dt><dd>{{ detail.batchNumber || '—' }} / {{ detail.lotNumber || '—' }}</dd>
+                <dt>Expiry</dt><dd>{{ detail.expiryDate ? (detail.expiryDate | date:'mediumDate') : '—' }}</dd>
+                <dt>Actor</dt><dd>{{ detail.actorUserId || '—' }}</dd>
+                <dt>Outlet</dt><dd>{{ detail.outletId }}</dd>
+                <dt>Recorded</dt><dd>{{ detail.timestamp | date:'medium' }}</dd>
+                <dt>Notes</dt><dd>{{ detail.notes || '—' }}</dd>
+              </dl>
+            </ng-container>
+          </ng-container>
+          <ng-template #selectMovementMessage><p class="helper-text">Select a movement to inspect its traceability details.</p></ng-template>
+        </aside>
+      </div>
+      <nav class="movement-pagination" *ngIf="inventoryService.movementState() === 'ready' || inventoryService.movementState() === 'empty'"
+        aria-label="Movement history pages">
+        <button type="button" class="secondary-btn" [disabled]="inventoryService.movementPage() <= 1"
+          (click)="loadMovementPage(inventoryService.movementPage() - 1)">Previous</button>
+        <span>Page {{ inventoryService.movementPage() }} of {{ inventoryService.movementTotalPages() }}</span>
+        <button type="button" class="secondary-btn"
+          [disabled]="inventoryService.movementPage() >= inventoryService.movementTotalPages()"
+          (click)="loadMovementPage(inventoryService.movementPage() + 1)">Next</button>
+      </nav>
+    </section>
+  </ng-container>
+</section>

@@ -1,170 +1,257 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { Inject, Injectable, PLATFORM_ID, computed, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import { Inject } from '@angular/core';
-import { Observable, tap } from 'rxjs';
-import { ApiResponse, AppUser, LoginPayload } from '../models/api.models';
+import {
+  Observable,
+  Subject,
+  catchError,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
+import { ApiError, normalizeApiError } from '../api/api-error';
+import { ApiEnvelope, AuthStatus, AuthTokens, AuthUser, LoginCredentials } from '../auth/auth.models';
+import { CapabilityService } from '../auth/capability.service';
+import { BYPASS_AUTH, NO_REFRESH_ON_401 } from '../interceptors/http-context.tokens';
+import { TenantContextService } from './tenant-context.service';
 import { API_BASE_URL } from '../tokens/api-base-url.token';
 
-type ActiveCompanyContext = {
-  company_id: number;
-  company_name: string;
-};
+const REFRESH_TOKEN_KEY = 'restaurant-os-refresh-token';
+const LEGACY_STORAGE_KEYS = ['infra_erp_token', 'infra_erp_user', 'infra_erp_active_company', 'restaurant-os-context'];
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly tokenKey = 'infra_erp_token';
-  private readonly userKey = 'infra_erp_user';
-  private readonly activeCompanyKey = 'infra_erp_active_company';
-
-  private readonly userSignal = signal<AppUser | null>(this.readUser());
-  private readonly tokenSignal = signal<string | null>(this.readToken());
-  private readonly activeCompanySignal = signal<ActiveCompanyContext | null>(this.readActiveCompany());
-  private expiryTimer: ReturnType<typeof setTimeout> | undefined;
-  public readonly user = computed(() => this.userSignal());
-  public readonly activeCompany = computed(() => this.activeCompanySignal());
-  public readonly isAuthenticated = computed(() => {
-    const token = this.tokenSignal();
-    return !!this.userSignal() && !!token && !this.isTokenExpired(token);
-  });
+  private readonly browser: boolean;
+  private readonly statusSignal = signal<AuthStatus>('loading');
+  private readonly userSignal = signal<AuthUser | null>(null);
+  private accessToken: string | null = null;
+  private initialization$: Observable<boolean> | null = null;
+  private refreshInFlight$: Observable<string> | null = null;
+  private readonly logoutErrorSignal = signal<ApiError | null>(null);
+  readonly status = this.statusSignal.asReadonly();
+  readonly user = this.userSignal.asReadonly();
+  readonly logoutError = this.logoutErrorSignal.asReadonly();
+  readonly isAuthenticated = computed(() => this.statusSignal() === 'authenticated');
+  readonly sessionChanges$ = new Subject<'authenticated' | 'loggedOut'>();
 
   constructor(
     private readonly http: HttpClient,
     @Inject(API_BASE_URL) private readonly apiBaseUrl: string,
     private readonly router: Router,
+    private readonly tenantContext: TenantContextService,
+    private readonly capabilityService: CapabilityService,
+    @Inject(PLATFORM_ID) platformId: object,
   ) {
-    this.scheduleTokenExpiry(this.tokenSignal());
+    this.browser = isPlatformBrowser(platformId);
+    this.removeLegacyStorage();
   }
 
-  login(payload: LoginPayload): Observable<ApiResponse<unknown>> {
-    return this.http.post<ApiResponse<unknown>>(`${this.apiBaseUrl}/auth/login`, payload).pipe(
-      tap((res) => {
-        const token =
-          (res as ApiResponse<unknown> & { access_token?: string }).token ||
-          (res as ApiResponse<unknown> & { access_token?: string }).access_token ||
-          (res.data as { token?: string; access_token?: string } | undefined)?.token ||
-          (res.data as { token?: string; access_token?: string } | undefined)?.access_token ||
-          null;
+  login(credentials: LoginCredentials): Observable<AuthUser> {
+    this.statusSignal.set('authenticating');
+    this.logoutErrorSignal.set(null);
+    this.clearCredentials();
+    this.userSignal.set(null);
+    this.tenantContext.clear();
+    this.capabilityService.clear();
 
-        const user =
-          (res.user as AppUser | undefined) ||
-          (res.data as { user?: AppUser } | undefined)?.user ||
-          null;
-
-        if (token && user) {
-          // Reset any previous portal scope so a fresh login starts in global mode.
-          localStorage.removeItem(this.activeCompanyKey);
-          localStorage.setItem(this.tokenKey, token);
-          localStorage.setItem(this.userKey, JSON.stringify(user));
-          this.tokenSignal.set(token);
-          this.userSignal.set(user);
-          this.activeCompanySignal.set(null);
-          this.scheduleTokenExpiry(token);
-        }
-      })
+    return this.http.post<ApiEnvelope<AuthTokens>>(
+      `${this.apiBaseUrl}/auth/login`,
+      { email: credentials.email.trim().toLowerCase(), password: credentials.password },
+      { context: new HttpContext().set(BYPASS_AUTH, true) },
+    ).pipe(
+      map((response) => this.validateTokens(response.data)),
+      tap((tokens) => this.acceptTokens(tokens)),
+      switchMap(() => this.fetchCurrentUser()),
+      tap((user) => this.completeAuthentication(user, true)),
+      catchError((error: unknown) => {
+        this.clearSession('authentication-error');
+        return throwError(() => normalizeApiError(error));
+      }),
     );
   }
 
-  logout(): void {
-    if (this.expiryTimer) {
-      clearTimeout(this.expiryTimer);
-      this.expiryTimer = undefined;
+  initialize(): Observable<boolean> {
+    if (this.statusSignal() === 'authenticated') return of(true);
+    if (this.initialization$) return this.initialization$;
+
+    const refreshToken = this.readRefreshToken();
+    if (!refreshToken) {
+      this.statusSignal.set('anonymous');
+      return of(false);
     }
-    localStorage.removeItem(this.tokenKey);
-    localStorage.removeItem(this.userKey);
-    localStorage.removeItem(this.activeCompanyKey);
-    this.tokenSignal.set(null);
-    this.userSignal.set(null);
-    this.activeCompanySignal.set(null);
+
+    this.statusSignal.set('refreshing');
+    this.initialization$ = this.refreshAccessToken().pipe(
+      switchMap(() => this.fetchCurrentUser()),
+      tap((user) => this.completeAuthentication(user, false)),
+      map(() => true),
+      catchError(() => {
+        this.statusSignal.set('anonymous');
+        return of(false);
+      }),
+      finalize(() => { this.initialization$ = null; }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this.initialization$;
   }
 
-  private scheduleTokenExpiry(token: string | null): void {
-    if (this.expiryTimer) {
-      clearTimeout(this.expiryTimer);
-      this.expiryTimer = undefined;
+  refreshAccessToken(): Observable<string> {
+    if (this.refreshInFlight$) return this.refreshInFlight$;
+    const refreshToken = this.readRefreshToken();
+    if (!refreshToken) {
+      return throwError(() => new ApiError(401, 'SESSION_INVALID', 'Authentication is required.'));
     }
 
-    const expiresAt = token ? this.getTokenExpiry(token) : null;
-    if (!expiresAt) {
-      return;
-    }
-
-    const delay = expiresAt - Date.now();
-    if (delay <= 0) {
-      this.logoutAndRedirect();
-      return;
-    }
-
-    this.expiryTimer = setTimeout(() => this.logoutAndRedirect(), delay);
+    this.statusSignal.set('refreshing');
+    this.refreshInFlight$ = this.http.post<ApiEnvelope<AuthTokens>>(
+      `${this.apiBaseUrl}/auth/refresh`,
+      { refreshToken },
+      { context: new HttpContext().set(BYPASS_AUTH, true) },
+    ).pipe(
+      map((response) => this.validateTokens(response.data)),
+      tap((tokens) => this.acceptTokens(tokens)),
+      map((tokens) => tokens.accessToken),
+      catchError((error: unknown) => {
+        this.clearSession('authentication-error');
+        return throwError(() => normalizeApiError(error));
+      }),
+      finalize(() => { this.refreshInFlight$ = null; }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this.refreshInFlight$;
   }
 
-  private logoutAndRedirect(): void {
-    this.logout();
-    if (this.router.url !== '/login') {
-      void this.router.navigateByUrl('/login');
-    }
+  fetchCurrentUser(): Observable<AuthUser> {
+    return this.http.get<ApiEnvelope<AuthUser>>(`${this.apiBaseUrl}/auth/me`).pipe(
+      map((response) => this.validateUser(response.data)),
+      tap((user) => {
+        this.userSignal.set(user);
+        if (this.tenantContext.organizationId() !== user.organizationId) {
+          this.tenantContext.initializeFromUser(user);
+        }
+      }),
+    );
   }
 
-  private isTokenExpired(token: string): boolean {
-    const expiresAt = this.getTokenExpiry(token);
-    return expiresAt !== null && expiresAt <= Date.now();
-  }
+  logout(): Observable<void> {
+    const token = this.accessToken;
+    this.statusSignal.set('logging-out');
+    this.logoutErrorSignal.set(null);
+    const request = token
+      ? this.http.post<ApiEnvelope<{ revoked: boolean }>>(
+        `${this.apiBaseUrl}/auth/logout`,
+        {},
+        { context: new HttpContext().set(NO_REFRESH_ON_401, true) },
+      ).pipe(
+        map(() => undefined),
+        catchError((error: unknown) => {
+          const normalized = normalizeApiError(error);
+          if (normalized.status !== 401) this.logoutErrorSignal.set(normalized);
+          return of(undefined);
+        }),
+      )
+      : of(undefined);
 
-  private getTokenExpiry(token: string): number | null {
-    try {
-      const encodedPayload = token.split('.')[1]
-        ?.replace(/-/g, '+')
-        .replace(/_/g, '/');
-      if (!encodedPayload) {
-        return null;
-      }
-
-      const paddedPayload = encodedPayload.padEnd(encodedPayload.length + ((4 - encodedPayload.length % 4) % 4), '=');
-      const payload = JSON.parse(atob(paddedPayload)) as { exp?: number };
-      return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
-    } catch {
-      return null;
-    }
-  }
-
-  setActiveCompany(company: ActiveCompanyContext | null): void {
-    if (company) {
-      localStorage.setItem(this.activeCompanyKey, JSON.stringify(company));
-    } else {
-      localStorage.removeItem(this.activeCompanyKey);
-    }
-
-    this.activeCompanySignal.set(company);
+    return request.pipe(finalize(() => this.clearSession('anonymous')));
   }
 
   getToken(): string | null {
-    return this.tokenSignal();
+    return this.accessToken;
   }
 
-  updateUser(user: AppUser): void {
-    localStorage.setItem(this.userKey, JSON.stringify(user));
+  handleAuthenticationFailure(): void {
+    const shouldRedirect = this.statusSignal() !== 'anonymous' || !!this.accessToken || !!this.userSignal();
+    if (shouldRedirect) this.clearSession('anonymous');
+    if (shouldRedirect && this.router.url !== '/login') void this.router.navigateByUrl('/login');
+  }
+
+  private completeAuthentication(user: AuthUser, notifySession: boolean): void {
     this.userSignal.set(user);
+    if (this.tenantContext.organizationId() !== user.organizationId) {
+      this.tenantContext.initializeFromUser(user);
+    }
+    this.statusSignal.set('authenticated');
+    if (notifySession) this.sessionChanges$.next('authenticated');
   }
 
-  private readUser(): AppUser | null {
+  private acceptTokens(tokens: AuthTokens): void {
+    this.accessToken = tokens.accessToken;
+    if (this.browser) {
+      try {
+        window.sessionStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+      } catch {
+        throw new Error('The browser session does not permit secure session storage.');
+      }
+    }
+    this.userSignal.set(tokens.user);
+    if (this.tenantContext.organizationId() !== tokens.user.organizationId) {
+      this.tenantContext.initializeFromUser(tokens.user);
+    }
+    this.statusSignal.set('authenticated');
+  }
+
+  private clearSession(status: AuthStatus): void {
+    this.clearCredentials();
+    this.userSignal.set(null);
+    this.tenantContext.clear();
+    this.capabilityService.clear();
+    this.statusSignal.set(status);
+    this.sessionChanges$.next('loggedOut');
+  }
+
+  private clearCredentials(): void {
+    this.accessToken = null;
+    if (!this.browser) return;
     try {
-      const value = localStorage.getItem(this.userKey);
-      return value ? (JSON.parse(value) as AppUser) : null;
+      window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
     } catch {
+      this.logoutErrorSignal.set(new ApiError(0, 'SESSION_STORAGE_UNAVAILABLE', 'Unable to clear the browser session.'));
+    }
+  }
+
+  private readRefreshToken(): string | null {
+    if (!this.browser) return null;
+    try {
+      return window.sessionStorage.getItem(REFRESH_TOKEN_KEY);
+    } catch {
+      this.statusSignal.set('authentication-error');
+      this.logoutErrorSignal.set(new ApiError(0, 'SESSION_STORAGE_UNAVAILABLE', 'Unable to read the browser session.'));
       return null;
     }
   }
 
-  private readToken(): string | null {
-    return localStorage.getItem(this.tokenKey);
+  private removeLegacyStorage(): void {
+    if (!this.browser) return;
+    for (const key of LEGACY_STORAGE_KEYS) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        this.logoutErrorSignal.set(new ApiError(0, 'LEGACY_STORAGE_CLEANUP_FAILED', 'Unable to clear legacy session data.'));
+      }
+    }
   }
 
-  private readActiveCompany(): ActiveCompanyContext | null {
-    try {
-      const value = localStorage.getItem(this.activeCompanyKey);
-      return value ? (JSON.parse(value) as ActiveCompanyContext) : null;
-    } catch {
-      return null;
+  private validateTokens(tokens: AuthTokens): AuthTokens {
+    if (!tokens || typeof tokens.accessToken !== 'string' || typeof tokens.refreshToken !== 'string' ||
+        tokens.tokenType !== 'Bearer' || typeof tokens.expiresIn !== 'number' ||
+        typeof tokens.sessionId !== 'string') {
+      throw new ApiError(502, 'INVALID_AUTH_RESPONSE', 'The authentication service returned an invalid response.');
     }
+    this.validateUser(tokens.user);
+    return tokens;
+  }
+
+  private validateUser(user: AuthUser): AuthUser {
+    if (!user || typeof user.id !== 'string' || typeof user.organizationId !== 'string' ||
+        typeof user.email !== 'string' || typeof user.firstName !== 'string' ||
+        typeof user.lastName !== 'string' || !['ACTIVE', 'INACTIVE'].includes(user.status)) {
+      throw new ApiError(502, 'INVALID_USER_RESPONSE', 'The authentication service returned an invalid user.');
+    }
+    return user;
   }
 }

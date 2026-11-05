@@ -1,0 +1,226 @@
+<section class="orders-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Operations</p>
+      <h1>Orders</h1>
+    </div>
+    <a class="primary-btn" routerLink="/pos">Create order</a>
+  </header>
+
+  <div class="filters">
+    <div class="filter-box search-box">
+      <label for="orders-search">Order number</label>
+      <input id="orders-search" type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Search order number..." />
+    </div>
+    <div class="filter-box">
+      <label for="orders-type">Type</label>
+      <select id="orders-type" [ngModel]="typeFilter()" (ngModelChange)="setTypeFilter($event)">
+        <option value="">All types</option>
+        <option value="DINE_IN">Dine in</option>
+        <option value="TAKEAWAY">Takeaway</option>
+        <option value="DELIVERY">Delivery</option>
+        <option value="PICKUP">Pickup</option>
+        <option value="ONLINE">Online</option>
+        <option value="QR_ORDER">QR order</option>
+      </select>
+    </div>
+    <div class="filter-box">
+      <label for="orders-status">Status</label>
+      <select id="orders-status" [ngModel]="statusFilter()" (ngModelChange)="setStatusFilter($event)">
+        <option value="">All statuses</option>
+        <option value="DRAFT">Draft</option>
+        <option value="PLACED">Placed</option>
+        <option value="CONFIRMED">Confirmed</option>
+        <option value="PREPARING">Preparing</option>
+        <option value="READY">Ready</option>
+        <option value="COMPLETED">Completed</option>
+        <option value="CANCELLED">Cancelled</option>
+        <option value="VOIDED">Voided</option>
+      </select>
+    </div>
+    <button type="button" class="secondary-btn" [disabled]="listLoading()" (click)="applyFilters()">Apply filters</button>
+  </div>
+
+  <div class="orders-layout">
+    <div class="orders-list">
+      <p class="request-state" *ngIf="listLoading()">Loading orders...</p>
+      <p class="request-state error" role="alert" *ngIf="listError()">{{ listError() }}</p>
+      <div class="empty-state" *ngIf="!listLoading() && !listError() && orders().length === 0">
+        <p>No orders found in the selected context.</p>
+      </div>
+      <button type="button" class="order-row" *ngFor="let order of orders()" (click)="openOrder(order)" [class.active]="detailOrderId() === order.id">
+        <span class="meta-main">
+          <strong>{{ order.orderNumber }}</strong>
+          <small>{{ order.orderType }} · {{ order.createdAt | date: 'short' }}</small>
+        </span>
+        <span class="meta-group amount-group">
+          <strong>{{ order.currency }} {{ order.grandTotal }}</strong>
+          <small>{{ statusLabel(order.status) }}</small>
+        </span>
+      </button>
+      <div class="pagination" *ngIf="pagination().total > 0">
+        <button type="button" class="secondary-btn" [disabled]="pagination().page <= 1 || listLoading()" (click)="changePage(pagination().page - 1)">Previous</button>
+        <span>Page {{ pagination().page }} of {{ pagination().totalPages }} · {{ pagination().total }} orders</span>
+        <button type="button" class="secondary-btn" [disabled]="pagination().page >= pagination().totalPages || listLoading()" (click)="changePage(pagination().page + 1)">Next</button>
+      </div>
+    </div>
+
+    <aside class="order-detail">
+      <div class="empty-state" *ngIf="detailState() === 'idle'">
+        <p>Select an order to view its details.</p>
+      </div>
+      <p class="request-state" *ngIf="detailState() === 'loading'">Loading order details...</p>
+      <div class="request-state error" role="alert" *ngIf="detailState() === 'not-found'">Order not found in the selected context.</div>
+      <div class="request-state error" role="alert" *ngIf="detailState() === 'forbidden'">{{ detailError() }}</div>
+      <div class="request-state error" role="alert" *ngIf="detailState() === 'error'">{{ detailError() }}</div>
+
+      <ng-container *ngIf="selectedOrder() as order">
+        <div class="detail-header">
+          <div>
+            <p class="eyebrow">Order details</p>
+            <h2>{{ order.orderNumber }}</h2>
+          </div>
+          <span class="status-badge">{{ statusLabel(order.status) }}</span>
+        </div>
+
+        <div class="detail-grid">
+          <div><label>Type</label><strong>{{ order.orderType }}</strong></div>
+          <div><label>Created</label><strong>{{ order.createdAt | date: 'short' }}</strong></div>
+          <div><label>Outlet</label><strong>{{ order.outletId || 'Restaurant-wide' }}</strong></div>
+          <div><label>Source</label><strong>{{ order.source }}</strong></div>
+        </div>
+
+        <p class="request-state" *ngIf="order.status === 'VOIDED'">
+          Voided {{ order.voidedAt | date: 'short' }}<span *ngIf="order.voidReason"> · {{ order.voidReason }}</span>
+        </p>
+
+        <div class="order-lines detail-lines">
+          <div class="order-line" *ngFor="let item of order.items; let i = index">
+            <div class="line-copy">
+              <strong>{{ item.name }}</strong>
+              <small>{{ item.quantity }} × {{ order.currency }} {{ item.unitPrice }}</small>
+            </div>
+            <span>{{ order.currency }} {{ item.lineTotal }}</span>
+            <div class="line-actions" *ngIf="order.status === 'DRAFT' && canUpdateOrder()">
+              <button type="button" aria-label="Decrease draft item quantity" [disabled]="pendingSave()" (click)="changeItemQuantity(i, -1)">−</button>
+              <span>{{ draftItems()[i]?.quantity ?? item.quantity }}</span>
+              <button type="button" aria-label="Increase draft item quantity" [disabled]="pendingSave()" (click)="changeItemQuantity(i, 1)">+</button>
+            </div>
+          </div>
+        </div>
+
+        <section class="kot-create-panel" *ngIf="kotEligibleOrder() && canCreateKot()">
+          <div>
+            <p class="eyebrow">Kitchen</p>
+            <h3>Create Kitchen Order Ticket</h3>
+            <p>Creating a KOT is an explicit action. Assign every order item to an active station.</p>
+          </div>
+
+          <p class="request-state" *ngIf="kotState() === 'loading'">Loading kitchens and existing KOTs...</p>
+          <p class="request-state error" role="alert" *ngIf="kotError()">{{ kotError() }}</p>
+          <p class="request-state success" role="status" *ngIf="kotMessage()">{{ kotMessage() }}</p>
+
+          <div class="existing-kots" *ngIf="orderKots().length > 0">
+            <strong>Existing KOTs for this order</strong>
+            <span *ngFor="let kot of orderKots()">{{ kot.kotNumber }} · {{ statusLabel(kot.status) }}</span>
+          </div>
+
+          <ng-container *ngIf="kotState() === 'ready'">
+            <p class="request-state" *ngIf="kotKitchens().length === 0">No active kitchen is configured for this outlet.</p>
+            <ng-container *ngIf="kotKitchens().length > 0">
+              <label for="kot-kitchen">Kitchen</label>
+              <select id="kot-kitchen" [ngModel]="selectedKotKitchenId()" (ngModelChange)="selectKotKitchen($event)" [disabled]="kotPending()">
+                <option value="">Select a kitchen</option>
+                <option *ngFor="let kitchen of kotKitchens()" [value]="kitchen.id">{{ kitchen.name }}</option>
+              </select>
+
+              <div class="kot-item-assignments" *ngIf="selectedKotKitchenId() && !kotAlreadyCreatedForKitchen()">
+                <div class="kot-item-assignment" *ngFor="let item of order.items">
+                  <span>{{ item.quantity }} × {{ item.name }}</span>
+                  <select
+                    [attr.aria-label]="'Station for ' + item.name"
+                    [ngModel]="kotItemStations()[item.id]"
+                    (ngModelChange)="setKotItemStation(item.id, $event)"
+                    [disabled]="kotPending()">
+                    <option value="">Select a station</option>
+                    <option *ngFor="let station of kotStations()" [value]="station.id">{{ station.name }}</option>
+                  </select>
+                </div>
+              </div>
+              <p class="request-state" *ngIf="kotAlreadyCreatedForKitchen()">A KOT already exists for this kitchen and order.</p>
+              <button
+                type="button"
+                class="primary-btn"
+                *ngIf="selectedKotKitchenId() && !kotAlreadyCreatedForKitchen()"
+                [disabled]="kotPending() || kotStations().length === 0 || unassignedKotItems().length > 0"
+                (click)="createKot()">
+                {{ kotPending() ? 'Creating KOT...' : 'Create KOT' }}
+              </button>
+            </ng-container>
+          </ng-container>
+        </section>
+
+        <div class="summary-box">
+          <div class="summary-row"><span>Subtotal</span><strong>{{ order.currency }} {{ order.subtotal }}</strong></div>
+          <div class="summary-row"><span>Discount</span><strong>{{ order.currency }} {{ order.discountTotal }}</strong></div>
+          <div class="summary-row"><span>Tax</span><strong>{{ order.currency }} {{ order.taxTotal }}</strong></div>
+          <div class="summary-row"><span>Service charge</span><strong>{{ order.currency }} {{ order.serviceChargeTotal }}</strong></div>
+          <div class="summary-row total"><span>Total</span><strong>{{ order.currency }} {{ order.grandTotal }}</strong></div>
+        </div>
+
+        <section class="status-history financial-disposition" *ngIf="order.financialDisposition as financial">
+          <h3>Payment and refund status</h3>
+          <p *ngIf="financial.mode === 'NOT_APPLICABLE'">No canonical payment records are associated with this order. A refund is not applicable.</p>
+          <p *ngIf="financial.mode === 'MANUAL'">
+            Refunds use the manual payment contract. Voiding prepares pending refunds for eligible captured amounts; it does not confirm that money was returned.
+          </p>
+          <div class="payment-disposition" *ngFor="let payment of financial.payments">
+            <strong><a [routerLink]="['/payments', payment.id]">{{ payment.paymentNumber }}</a> · {{ payment.paymentMethod }} · {{ payment.status }}</strong>
+            <span>{{ payment.currency }} {{ payment.totalAmount }}</span>
+            <small>Pending refund: {{ payment.currency }} {{ payment.pendingRefundAmount }} · Processed refund: {{ payment.currency }} {{ payment.processedRefundAmount }} · Unreserved refundable: {{ payment.currency }} {{ payment.refundableAmount }}</small>
+            <ol *ngIf="payment.refunds.length">
+              <li *ngFor="let refund of payment.refunds">
+                <strong><a [routerLink]="['/payments/refunds', refund.id]">{{ refund.refundNumber }}</a> · {{ refund.status }}</strong>
+                <span>{{ payment.currency }} {{ refund.amount }} · {{ refund.reason }}</span>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <form class="draft-editor" *ngIf="order.status === 'DRAFT' && canUpdateOrder()" (ngSubmit)="saveDraft()">
+          <label for="order-notes">Order notes</label>
+          <textarea id="order-notes" name="orderNotes" [ngModel]="draftNotes()" (ngModelChange)="draftNotes.set($event)" [disabled]="pendingSave()"></textarea>
+          <button type="submit" class="secondary-btn" [disabled]="pendingSave()">{{ pendingSave() ? 'Saving...' : 'Save draft changes' }}</button>
+          <small>Pricing and totals are recalculated by the backend when saved.</small>
+        </form>
+
+        <label class="cancel-reason-label" *ngIf="hasCancelAction()" for="cancel-reason">{{ order.status === 'COMPLETED' ? 'Void reason (optional)' : 'Cancellation reason (optional)' }}</label>
+        <textarea id="cancel-reason" *ngIf="hasCancelAction()" [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)" [disabled]="pendingAction() !== null"></textarea>
+        <section class="void-confirmation" *ngIf="voidConfirmationVisible()" role="alertdialog" aria-labelledby="void-confirmation-title" aria-describedby="void-confirmation-description">
+          <h3 id="void-confirmation-title">Void completed order {{ order.orderNumber }}?</h3>
+          <p id="void-confirmation-description">This changes the order from COMPLETED to VOIDED and reverses its inventory consumption when present. Eligible captured amounts will receive pending manual refund records; no refund is reported as completed until an authorized operator processes it. Kitchen records are not changed.</p>
+          <button type="button" class="primary-btn" [disabled]="pendingAction() !== null" (click)="confirmVoid()">Confirm void</button>
+          <button type="button" class="secondary-btn" [disabled]="pendingAction() !== null" (click)="voidConfirmationVisible.set(false)">Keep completed order</button>
+        </section>
+        <section class="status-history" *ngIf="order.statusHistory?.length">
+          <h3>Status history</h3>
+          <ol>
+            <li *ngFor="let entry of order.statusHistory">
+              <strong>{{ entry.fromStatus || 'CREATED' }} → {{ entry.toStatus }}</strong>
+              <span>{{ entry.createdAt | date: 'short' }}</span>
+              <small *ngIf="entry.reason">{{ entry.reason }}</small>
+              <small *ngIf="entry.metadata?.['inventoryReversalStatus'] === 'REVERSED'">Inventory consumption reversal recorded</small>
+              <small *ngIf="entry.metadata?.['inventoryReversalStatus'] === 'NOT_APPLICABLE'">Inventory reversal not applicable</small>
+            </li>
+          </ol>
+        </section>
+        <div class="request-state error" role="alert" *ngIf="actionError()">{{ actionError() }}</div>
+        <div class="action-row" *ngIf="visibleActions().length > 0">
+          <button type="button" class="primary-btn" *ngFor="let action of visibleActions()" [disabled]="pendingAction() !== null || pendingSave()" (click)="transition(action)">
+            {{ pendingAction() === action.toStatus ? 'Updating...' : action.label }}
+          </button>
+        </div>
+      </ng-container>
+    </aside>
+  </div>
+</section>

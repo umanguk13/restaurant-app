@@ -1,0 +1,93 @@
+<section class="analytics-page" aria-labelledby="reporting-title">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Reports &amp; analytics</p>
+      <h1 id="reporting-title">Restaurant reporting</h1>
+      <p class="scope">{{ restaurantName() }} · {{ outletName() }}</p>
+    </div>
+  </header>
+
+  <section class="panel filters" aria-label="Report filters">
+    <label>
+      Business date from
+      <input type="date" [ngModel]="dateFrom()" (ngModelChange)="setDateFrom($event)" />
+    </label>
+    <label>
+      Business date to
+      <input type="date" [ngModel]="dateTo()" (ngModelChange)="setDateTo($event)" />
+    </label>
+    <button type="button" (click)="runDateRange()">Apply date range</button>
+    <p class="effective-range" *ngIf="dateRangeValid()">
+      Showing {{ dateFrom() }} through {{ dateTo() }} (inclusive), {{ outletName() }}.
+    </p>
+  </section>
+
+  <p class="state-message" role="status" *ngIf="kpiState() === 'idle'">
+    Choose restaurant business dates to load report metrics.
+  </p>
+  <p class="state-message" role="status" *ngIf="kpiState() === 'loading'">Loading report metrics…</p>
+  <p class="state-message error" role="alert" *ngIf="kpiState() === 'error' || kpiState() === 'unauthorized'">
+    {{ kpiError() }}
+  </p>
+  <p class="state-message" *ngIf="kpiState() === 'loaded' && metrics().length === 0">
+    No metrics were returned for this date range.
+  </p>
+
+  <section class="summary-grid" aria-label="Reporting metrics" *ngIf="kpiState() === 'loaded'">
+    <article class="summary-card" *ngFor="let metric of metrics()">
+      <label>{{ humanize(metric.code) }}</label>
+      <strong>{{ formatMetric(metric) }}</strong>
+      <small>{{ metric.unit }}</small>
+    </article>
+  </section>
+
+  <section class="panel report-detail">
+    <header class="panel-header">
+      <div>
+        <p class="eyebrow">Controlled report catalog</p>
+        <h2>Report details</h2>
+      </div>
+    </header>
+    <p class="state-message" role="status" *ngIf="definitionState() === 'loading'">Loading available reports…</p>
+    <p class="state-message error" role="alert" *ngIf="definitionState() === 'error' || definitionState() === 'unauthorized'">
+      {{ definitionError() }}
+    </p>
+    <p class="state-message" *ngIf="definitionState() === 'loaded' && definitions().length === 0">
+      No reports are available in the controlled catalog.
+    </p>
+    <div class="report-controls" *ngIf="definitions().length">
+      <label>
+        Report
+        <select [ngModel]="selectedReportCode()" (ngModelChange)="selectedReportCode.set($event)">
+          <option *ngFor="let definition of definitions()" [value]="definition.code">{{ definition.name }}</option>
+        </select>
+      </label>
+      <p>{{ selectedDefinition()?.description }}</p>
+      <button type="button" [disabled]="!dateRangeValid() || reportState() === 'loading'" (click)="runSelectedReport()">
+        {{ reportState() === 'loading' ? 'Running report…' : 'Run report' }}
+      </button>
+    </div>
+    <p class="state-message" role="status" *ngIf="reportState() === 'idle' && definitions().length">
+      Select business dates, then run a report to load its persisted-source details.
+    </p>
+    <p class="state-message error" role="alert" *ngIf="reportState() === 'error' || reportState() === 'unauthorized'">
+      {{ reportError() }}
+    </p>
+    <p class="state-message" *ngIf="reportState() === 'loaded' && reportResult()?.rows?.length === 0">
+      The selected report returned no rows for this scope and date range.
+    </p>
+    <div class="table-wrap" *ngIf="reportState() === 'loaded' && reportResult()?.rows?.length">
+      <table>
+        <thead>
+          <tr><th *ngFor="let column of displayedColumns()">{{ column.label }}</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of reportResult()?.rows">
+            <td *ngFor="let column of displayedColumns()">{{ cellValue(row, column.key) }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <small>Rows returned: {{ reportResult()?.pagination?.total }}</small>
+    </div>
+  </section>
+</section>

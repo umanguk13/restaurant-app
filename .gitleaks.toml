@@ -1,0 +1,8 @@
+title = "Restaurant platform secret scan"
+
+[[allowlists]]
+description = "Synthetic values used exclusively by log-redaction security unit tests"
+paths = [
+  '''server/tests/unit/error.production.test.ts''',
+  '''server/tests/unit/logger.redaction.test.ts''',
+]

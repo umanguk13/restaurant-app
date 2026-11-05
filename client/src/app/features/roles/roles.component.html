@@ -1,3 +1,104 @@
-<section class="hero-card"><div><p class="eyebrow">Access Management</p><h2>Roles</h2><p class="subtitle">Define the roles available to your users.</p></div><button type="button" class="primary-btn" (click)="openCreate()">Create Role</button></section>
-<p class="message" *ngIf="message()">{{ message() }}</p>
-<section class="table-card"><div class="table-wrap"><table><thead><tr><th>ID</th><th>Role</th><th>Description</th><th>Actions</th></tr></thead><tbody><tr *ngFor="let role of roles()"><td>{{ role.role_id }}</td><td>{{ role.role_name }}</td><td>{{ role.description || 'N/A' }}</td><td><button type="button" class="inline-btn" (click)="openEdit(role)">Edit</button><button type="button" class="inline-btn danger" (click)="remove(role)">Delete</button></td></tr><tr *ngIf="roles().length === 0"><td colspan="4" class="empty-row">No roles found.</td></tr></tbody></table></div></section>
+<section class="access-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Access management</p>
+      <h1>{{ mode() === 'new' ? 'Create role' : mode() === 'edit' ? 'Edit role' : mode() === 'detail' ? 'Role details' : 'Roles & permissions' }}</h1>
+      <p class="subtitle">Role definitions belong to the authenticated organization. User assignments carry the workspace, restaurant, or outlet scope.</p>
+    </div>
+    <div class="action-row">
+      <a *ngIf="mode() === 'list'" class="primary-btn" routerLink="/roles/new">Create role</a>
+      <a *ngIf="mode() !== 'list'" class="secondary-btn" routerLink="/roles">Back to roles</a>
+    </div>
+  </header>
+
+  <p *ngIf="error()" class="error-message" role="alert">{{ error() }}</p>
+  <p *ngIf="notice()" class="success-message" aria-live="polite">{{ notice() }}</p>
+  <p *ngIf="loading()" class="loading-state" role="status">Loading roles and permissions...</p>
+
+  <ng-container *ngIf="mode() === 'list'">
+    <section class="toolbar">
+      <label class="filter-group search-box">
+        <span>Search roles</span>
+        <input type="search" [ngModel]="search()" (ngModelChange)="onSearchChange($event)" placeholder="Name, code, or description" />
+      </label>
+    </section>
+    <section class="panel list-panel">
+      <div class="panel-header"><h2>Role catalog</h2><span>{{ roles().length }} roles</span></div>
+      <p *ngIf="!loading() && !roles().length" class="empty-state">No roles were found.</p>
+      <div class="table-wrapper" *ngIf="roles().length">
+        <table>
+          <thead><tr><th>Name</th><th>Code</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let item of roles()">
+              <td>{{ item.name }}</td>
+              <td>{{ item.code }}</td>
+              <td>{{ item.description || '—' }}</td>
+              <td>{{ item.status }}</td>
+              <td class="row-actions">
+                <button type="button" class="inline-btn" (click)="openRole(item)">View</button>
+                <a *ngIf="item.code !== 'INITIAL_ADMIN'" class="inline-btn" [routerLink]="['/roles', item.id, 'edit']">Edit</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+
+  <section class="panel" *ngIf="mode() === 'detail' && role() as item">
+    <div class="panel-header">
+      <div><h2>{{ item.name }}</h2><p>{{ item.description || 'No description' }}</p></div>
+      <a *ngIf="!isSystemRole()" class="secondary-btn" [routerLink]="['/roles', item.id, 'edit']">Edit role</a>
+      <span *ngIf="isSystemRole()" class="status-badge">System-critical</span>
+    </div>
+    <div class="meta-grid">
+      <div><label>Role code</label><strong>{{ item.code }}</strong></div>
+      <div><label>Definition scope</label><strong>Organization</strong></div>
+      <div><label>Status</label><strong>{{ item.status }}</strong></div>
+      <label *ngIf="!isSystemRole()"><span>Change status</span>
+        <select [ngModel]="item.status" [disabled]="saving()" (ngModelChange)="updateStatus($event)">
+          <option *ngFor="let status of roleStatusOptions" [value]="status">{{ status }}</option>
+        </select>
+      </label>
+    </div>
+    <section class="permissions-panel">
+      <div class="panel-header"><div><h3>Effective role permissions</h3><p>Actions, resources, and permission scopes returned by the server.</p></div></div>
+      <div *ngFor="let group of permissionGroups()" class="scope-box">
+        <h4>{{ group.domain }}</h4>
+        <ul><li *ngFor="let permission of group.permissions" [hidden]="!assignedPermissionIds().has(permission.id)">
+          {{ permission.name }} · {{ permission.action }} · {{ permission.scope }}
+        </li></ul>
+      </div>
+      <p *ngIf="!assignedPermissionIds().size" class="empty-state">No active permissions are assigned.</p>
+    </section>
+  </section>
+
+  <section class="panel" *ngIf="mode() === 'new' || mode() === 'edit'">
+    <form class="form-grid" #roleForm="ngForm" (ngSubmit)="saveRole()" novalidate>
+      <label><span>Role name</span><input name="name" required minlength="2" maxlength="200" [(ngModel)]="draft.name" /></label>
+      <label><span>Role code</span><input name="code" maxlength="80" [(ngModel)]="draft.code" [disabled]="isSystemRole()" /></label>
+      <label class="field-wide"><span>Description</span><textarea name="description" rows="3" maxlength="500" [(ngModel)]="draft.description" [disabled]="isSystemRole()"></textarea></label>
+      <label *ngIf="mode() === 'edit' && !isSystemRole()"><span>Status</span>
+        <select name="status" [(ngModel)]="draft.status"><option *ngFor="let status of roleStatusOptions" [value]="status">{{ status }}</option></select>
+      </label>
+      <div class="permissions-panel field-wide">
+        <div class="panel-header"><div><h2>Permission mapping</h2><p>Only permissions the current administrator can delegate will be accepted by the server.</p></div></div>
+        <label class="filter-group"><span>Search permissions</span><input type="search" name="permissionSearch" [(ngModel)]="permissionSearch" /></label>
+        <div *ngIf="!permissionGroups().length" class="empty-state">No permissions match this search.</div>
+        <section *ngFor="let group of permissionGroups()" class="permission-group">
+          <h3>{{ group.domain }}</h3>
+          <div class="permission-row" *ngFor="let permission of group.permissions">
+            <label>
+              <input type="checkbox" [checked]="assignedPermissionIds().has(permission.id)" [disabled]="isSystemRole() || saving()" (change)="togglePermission(permission)" />
+              <span>{{ permission.name }} <small>{{ permission.action }} · {{ permission.scope }}</small></span>
+            </label>
+          </div>
+        </section>
+      </div>
+      <div class="action-row field-wide">
+        <button type="submit" class="primary-btn" [disabled]="saving() || roleForm.invalid || isSystemRole()">{{ saving() ? 'Saving...' : mode() === 'new' ? 'Create role' : 'Save role and permissions' }}</button>
+        <a class="secondary-btn" routerLink="/roles">Cancel</a>
+      </div>
+    </form>
+  </section>
+</section>

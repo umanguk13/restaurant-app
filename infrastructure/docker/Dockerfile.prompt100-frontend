@@ -1,0 +1,12 @@
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --legacy-peer-deps
+COPY . .
+RUN npm run build:client
+
+FROM nginx:1.27-alpine
+LABEL com.restaurant.test-purpose="prompt100-restaurant-outlet-browser"
+COPY infrastructure/docker/nginx.prompt100.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/client/browser /usr/share/nginx/html
+EXPOSE 8080

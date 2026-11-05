@@ -1,0 +1,57 @@
+<section class="settings-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1>Settings</h1>
+      <p class="scope-label" *ngIf="scope() as current">{{ current.scopeType | titlecase }} availability</p>
+    </div>
+    <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading() || savingKey() !== null">Refresh</button>
+  </header>
+
+  <div class="notice error" role="alert" *ngIf="error()">{{ error() }}</div>
+  <div class="notice success" role="status" *ngIf="notice()">{{ notice() }}</div>
+  <p class="loading-state" *ngIf="loading()" role="status">Loading settings...</p>
+
+  <section class="panel content-panel" *ngIf="!loading() && !loadFailed()">
+    <div class="panel-header">
+      <div>
+        <h2>Feature availability</h2>
+        <p>These controls add a hierarchical restriction. Existing restaurant and outlet configuration remains required to enable an ordering channel.</p>
+      </div>
+    </div>
+
+    <p class="empty-state" *ngIf="settings().length === 0">No feature availability settings can be configured at this scope.</p>
+
+    <div class="setting-list">
+      <article class="setting-row" *ngFor="let setting of settings()">
+        <div class="setting-copy">
+          <div class="setting-title-row">
+            <strong>{{ setting.definition.label }}</strong>
+            <span class="status-badge" [class.warning]="setting.isRestrictedByAncestor" [class.override]="setting.isOverridden" [class.muted]="!setting.sourceScope">
+              {{ statusLabel(setting) }}
+            </span>
+          </div>
+          <small>{{ setting.definition.description }}</small>
+        </div>
+        <div class="setting-control">
+          <label class="toggle-row">
+            <input
+              type="checkbox"
+              [checked]="setting.value !== false"
+              [disabled]="loading() || savingKey() !== null || setting.isRestrictedByAncestor"
+              (change)="saveSetting(setting, $event)"
+            />
+            <span>{{ setting.value === false ? 'Restricted' : 'No additional restriction' }}</span>
+          </label>
+          <button
+            *ngIf="setting.isOverridden"
+            type="button"
+            class="reset-btn"
+            [disabled]="loading() || savingKey() !== null"
+            (click)="resetSetting(setting)"
+          >Reset</button>
+        </div>
+      </article>
+    </div>
+  </section>
+</section>

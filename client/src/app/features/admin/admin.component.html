@@ -1,0 +1,263 @@
+<section class="admin-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration · {{ organizationName() }}</p>
+      <h1>{{ kind() === 'restaurant' ? 'Restaurants' : 'Outlets' }}</h1>
+      <p class="context-line" *ngIf="kind() === 'restaurant' && workspaceId()">
+        Workspace: {{ tenant.workspaces().find(item => item.id === workspaceId())?.name || workspaceId() }}
+      </p>
+      <p class="context-line" *ngIf="kind() === 'outlet' && restaurantId()">
+        Restaurant: {{ selectedRestaurantName() }}
+      </p>
+    </div>
+    <div class="header-actions" *ngIf="viewMode() === 'list'">
+      <button
+        *ngIf="kind() === 'restaurant'"
+        type="button"
+        class="primary-btn"
+        [disabled]="!canCreateRestaurant()"
+        [routerLink]="canCreateRestaurant() ? ['/restaurant/new'] : null">
+        Create restaurant
+      </button>
+      <button
+        *ngIf="kind() === 'outlet'"
+        type="button"
+        class="primary-btn"
+        [disabled]="!canCreateOutlet()"
+        [routerLink]="canCreateOutlet() ? ['/outlets/new'] : null">
+        Create outlet
+      </button>
+    </div>
+    <div class="header-actions" *ngIf="viewMode() !== 'list'">
+      <a class="secondary-btn" [routerLink]="kind() === 'restaurant' ? ['/restaurant'] : ['/outlets']">Back to list</a>
+      <button
+        *ngIf="viewMode() === 'detail'"
+        type="button"
+        class="primary-btn"
+        [routerLink]="kind() === 'restaurant' ? ['/restaurant', restaurantRecord()?.id, 'edit'] : ['/outlets', outletRecord()?.id, 'edit']">
+        Edit
+      </button>
+      <button
+        *ngIf="viewMode() === 'new' || viewMode() === 'edit'"
+        type="submit"
+        class="primary-btn"
+        [disabled]="saving()"
+        form="admin-record-form">
+        {{ saving() ? 'Saving…' : viewMode() === 'new' ? 'Create' : 'Save changes' }}
+      </button>
+    </div>
+  </header>
+
+  <p class="notice success" *ngIf="success()" role="status">{{ success() }}</p>
+  <p class="notice error" *ngIf="error()" role="alert">{{ error() }}</p>
+  <p class="notice" *ngIf="kind() === 'restaurant' && viewMode() === 'list' && !workspaceId()">
+    Select an authorized workspace in the application context to create a restaurant. The list remains scoped to your organization access.
+  </p>
+  <p class="notice" *ngIf="kind() === 'outlet' && viewMode() === 'list' && !restaurantId()">
+    Select an authorized parent restaurant in the application context to view and manage its outlets.
+  </p>
+  <p class="notice" *ngIf="kind() === 'outlet' && viewMode() === 'new'">
+    Parent restaurant: <strong>{{ selectedRestaurantName() }}</strong>. The outlet remains attached to this authorized restaurant.
+  </p>
+
+  <section class="panel loading-panel" *ngIf="loading()" role="status" aria-live="polite">Loading persisted administration records…</section>
+
+  <ng-container *ngIf="!loading() && !error() && viewMode() === 'list'">
+    <section class="panel" *ngIf="kind() === 'restaurant'">
+      <div class="table-wrap" *ngIf="restaurants().length; else noRestaurants">
+        <table>
+          <thead>
+            <tr><th>Restaurant</th><th>Code</th><th>Legal name</th><th>Timezone</th><th>Currency</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of restaurants(); trackBy: trackById">
+              <td><strong>{{ item.name }}</strong><small>Workspace {{ item.workspaceId }}</small></td>
+              <td>{{ item.code }}</td>
+              <td>{{ item.legalName || '—' }}</td>
+              <td>{{ item.timezone }}</td>
+              <td>{{ item.currency }}</td>
+              <td><span class="status-badge" [class.active]="item.status === 'ACTIVE'" [class.inactive]="item.status === 'INACTIVE'">{{ item.status }}</span></td>
+              <td class="row-actions">
+                <button type="button" class="secondary-btn" (click)="viewRestaurant(item.id)">View</button>
+                <button type="button" class="secondary-btn" (click)="editRestaurant(item.id)">Edit</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #noRestaurants><p class="empty-state">No restaurants are available in this authorized scope.</p></ng-template>
+      <nav class="pagination" *ngIf="pagination().totalPages > 1" aria-label="Restaurant pages">
+        <button type="button" class="secondary-btn" [disabled]="page() <= 1" (click)="changePage(page() - 1)">Previous</button>
+        <span>Page {{ page() }} of {{ pagination().totalPages }} · {{ pagination().total }} restaurants</span>
+        <button type="button" class="secondary-btn" [disabled]="page() >= pagination().totalPages" (click)="changePage(page() + 1)">Next</button>
+      </nav>
+    </section>
+
+    <section class="panel" *ngIf="kind() === 'outlet'">
+      <div class="table-wrap" *ngIf="outlets().length; else noOutlets">
+        <table>
+          <thead>
+            <tr><th>Outlet</th><th>Code</th><th>Parent restaurant</th><th>Location</th><th>Timezone</th><th>Currency</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of outlets(); trackBy: trackById">
+              <td><strong>{{ item.name }}</strong><small>Organization {{ tenant.context().organizationId }}</small></td>
+              <td>{{ item.code }}</td>
+              <td>{{ selectedRestaurantName() }}</td>
+              <td>{{ item.city }}, {{ item.country }}</td>
+              <td>{{ item.timezone }}</td>
+              <td>{{ item.currency }}</td>
+              <td><span class="status-badge" [class.active]="item.status === 'ACTIVE'" [class.inactive]="item.status === 'INACTIVE'">{{ item.status }}</span></td>
+              <td class="row-actions">
+                <button type="button" class="secondary-btn" (click)="viewOutlet(item.id)">View</button>
+                <button type="button" class="secondary-btn" (click)="editOutlet(item.id)">Edit</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #noOutlets><p class="empty-state">No outlets are available for the selected authorized restaurant.</p></ng-template>
+      <nav class="pagination" *ngIf="pagination().totalPages > 1" aria-label="Outlet pages">
+        <button type="button" class="secondary-btn" [disabled]="page() <= 1" (click)="changePage(page() - 1)">Previous</button>
+        <span>Page {{ page() }} of {{ pagination().totalPages }} · {{ pagination().total }} outlets</span>
+        <button type="button" class="secondary-btn" [disabled]="page() >= pagination().totalPages" (click)="changePage(page() + 1)">Next</button>
+      </nav>
+    </section>
+  </ng-container>
+
+  <ng-container *ngIf="!loading() && viewMode() !== 'list' && kind() === 'restaurant'">
+    <section class="panel" *ngIf="restaurantRecord() as record">
+      <h2>Restaurant details</h2>
+      <dl class="record-context">
+        <div><dt>Organization</dt><dd>{{ organizationName() }}</dd></div>
+        <div><dt>Workspace</dt><dd>{{ record.workspaceId }}</dd></div>
+      </dl>
+    </section>
+    <form id="admin-record-form" class="panel" (ngSubmit)="saveRestaurant()">
+      <fieldset [disabled]="saving() || isReadOnly()">
+        <div class="form-grid">
+          <label><span>Restaurant name</span><input name="restaurantName" required minlength="2" maxlength="200" [ngModel]="restaurantDraft().name" (ngModelChange)="setRestaurantField('name', $event)" /></label>
+          <label><span>Code</span><input name="restaurantCode" required minlength="2" maxlength="80" [ngModel]="restaurantDraft().code" (ngModelChange)="setRestaurantField('code', $event)" /></label>
+          <label><span>Legal name</span><input name="legalName" maxlength="250" [ngModel]="restaurantDraft().legalName" (ngModelChange)="setRestaurantField('legalName', $event)" /></label>
+          <label><span>Timezone</span><input name="restaurantTimezone" required minlength="2" maxlength="80" placeholder="e.g. Asia/Kolkata" [ngModel]="restaurantDraft().timezone" (ngModelChange)="setRestaurantField('timezone', $event)" /></label>
+          <label><span>Currency</span><input name="restaurantCurrency" required minlength="3" maxlength="3" pattern="[A-Za-z]{3}" [ngModel]="restaurantDraft().currency" (ngModelChange)="setRestaurantField('currency', $event.toUpperCase())" /></label>
+          <label><span>Locale</span><input name="restaurantLocale" required minlength="2" maxlength="20" placeholder="e.g. en-IN" [ngModel]="restaurantDraft().locale" (ngModelChange)="setRestaurantField('locale', $event)" /></label>
+          <label *ngIf="viewMode() !== 'new'"><span>Status</span><select name="restaurantStatus" [ngModel]="restaurantDraft().status" (ngModelChange)="setRestaurantField('status', $event)"><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option></select></label>
+        </div>
+      </fieldset>
+      <p class="record-meta" *ngIf="restaurantRecord() as record">Created {{ record.createdAt | date:'medium' }} · Updated {{ record.updatedAt | date:'medium' }}</p>
+    </form>
+
+    <ng-container *ngIf="viewMode() === 'detail' && restaurantRecord() as record">
+      <section class="panel" *ngIf="canReadRestaurantOutlets()">
+        <div class="panel-header">
+          <div>
+            <h2>Outlets</h2>
+            <p class="context-line">Outlets that belong to {{ record.name }}.</p>
+          </div>
+          <button
+            type="button"
+            class="primary-btn"
+            [disabled]="!canCreateOutletInViewedRestaurant()"
+            [routerLink]="canCreateOutletInViewedRestaurant() ? ['/outlets/new'] : null">
+            Create outlet
+          </button>
+        </div>
+        <p class="notice" *ngIf="canCreateOutlet() && !isViewedRestaurantSelected()">
+          Select this restaurant in the application context to create an outlet inside it.
+        </p>
+        <p class="loading-panel" *ngIf="detailOutletsLoading()" role="status">Loading outlets…</p>
+        <p class="notice error" *ngIf="detailOutletsError()" role="alert">{{ detailOutletsError() }}</p>
+        <div class="table-wrap" *ngIf="!detailOutletsLoading() && !detailOutletsError() && detailOutlets().length">
+          <table>
+            <thead>
+              <tr><th>Outlet</th><th>Code</th><th>Address</th><th>Location</th><th>Contact</th><th>Timezone</th><th>Currency</th><th>Status</th><th *ngIf="isViewedRestaurantSelected()">Actions</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of detailOutlets(); trackBy: trackById">
+                <td><strong>{{ item.name }}</strong></td>
+                <td>{{ item.code }}</td>
+                <td>{{ item.addressLine1 }}<ng-container *ngIf="item.addressLine2">, {{ item.addressLine2 }}</ng-container></td>
+                <td>{{ item.city }}, {{ item.country }}</td>
+                <td>{{ item.phone || item.email || '—' }}</td>
+                <td>{{ item.timezone }}</td>
+                <td>{{ item.currency }}</td>
+                <td><span class="status-badge" [class.active]="item.status === 'ACTIVE'" [class.inactive]="item.status === 'INACTIVE'">{{ item.status }}</span></td>
+                <td class="row-actions" *ngIf="isViewedRestaurantSelected()">
+                  <button type="button" class="secondary-btn" (click)="viewOutlet(item.id)">View</button>
+                  <button type="button" class="secondary-btn" (click)="editOutlet(item.id)">Edit</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="empty-state" *ngIf="!detailOutletsLoading() && !detailOutletsError() && !detailOutlets().length">
+          No outlets exist in this restaurant yet.
+        </p>
+      </section>
+
+      <section class="panel" *ngIf="canReadRestaurantUsers()">
+        <div class="panel-header">
+          <div>
+            <h2>Users with access</h2>
+            <p class="context-line">Users assigned a role at {{ record.name }} or one of its outlets.</p>
+          </div>
+        </div>
+        <p class="loading-panel" *ngIf="detailUsersLoading()" role="status">Loading users…</p>
+        <p class="notice error" *ngIf="detailUsersError()" role="alert">{{ detailUsersError() }}</p>
+        <div class="table-wrap" *ngIf="!detailUsersLoading() && !detailUsersError() && detailUsers().length">
+          <table>
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Created</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let user of detailUsers(); trackBy: trackById">
+                <td><strong>{{ userDisplayName(user) }}</strong></td>
+                <td>{{ user.email }}</td>
+                <td>{{ user.phone || '—' }}</td>
+                <td><span class="status-badge" [class.active]="user.status === 'ACTIVE'" [class.inactive]="user.status !== 'ACTIVE'">{{ user.status }}</span></td>
+                <td>{{ user.createdAt | date:'mediumDate' }}</td>
+                <td class="row-actions">
+                  <button type="button" class="secondary-btn" (click)="viewUser(user.id)">View</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="empty-state" *ngIf="!detailUsersLoading() && !detailUsersError() && !detailUsers().length">
+          No users hold a role at this restaurant or its outlets.
+        </p>
+      </section>
+    </ng-container>
+  </ng-container>
+
+  <ng-container *ngIf="!loading() && viewMode() !== 'list' && kind() === 'outlet'">
+    <section class="panel">
+      <h2>Parent context</h2>
+      <dl class="record-context">
+        <div><dt>Organization</dt><dd>{{ organizationName() }}</dd></div>
+        <div><dt>Restaurant</dt><dd>{{ selectedRestaurantName() }}</dd></div>
+      </dl>
+    </section>
+    <form id="admin-record-form" class="panel" (ngSubmit)="saveOutlet()">
+      <fieldset [disabled]="saving() || isReadOnly()">
+        <div class="form-grid">
+          <label><span>Outlet name</span><input name="outletName" required minlength="2" maxlength="200" [ngModel]="outletDraft().name" (ngModelChange)="setOutletField('name', $event)" /></label>
+          <label><span>Code</span><input name="outletCode" required minlength="2" maxlength="80" [ngModel]="outletDraft().code" (ngModelChange)="setOutletField('code', $event)" /></label>
+          <label><span>Address line 1</span><input name="addressLine1" required minlength="2" maxlength="250" [ngModel]="outletDraft().addressLine1" (ngModelChange)="setOutletField('addressLine1', $event)" /></label>
+          <label><span>Address line 2</span><input name="addressLine2" maxlength="250" [ngModel]="outletDraft().addressLine2" (ngModelChange)="setOutletField('addressLine2', $event)" /></label>
+          <label><span>City</span><input name="city" required minlength="2" maxlength="120" [ngModel]="outletDraft().city" (ngModelChange)="setOutletField('city', $event)" /></label>
+          <label><span>State / region</span><input name="state" maxlength="120" [ngModel]="outletDraft().state" (ngModelChange)="setOutletField('state', $event)" /></label>
+          <label><span>Country</span><input name="country" required minlength="2" maxlength="120" [ngModel]="outletDraft().country" (ngModelChange)="setOutletField('country', $event)" /></label>
+          <label><span>Postal code</span><input name="postalCode" maxlength="20" [ngModel]="outletDraft().postalCode" (ngModelChange)="setOutletField('postalCode', $event)" /></label>
+          <label><span>Phone</span><input name="phone" maxlength="30" [ngModel]="outletDraft().phone" (ngModelChange)="setOutletField('phone', $event)" /></label>
+          <label><span>Email</span><input name="email" type="email" maxlength="200" [ngModel]="outletDraft().email" (ngModelChange)="setOutletField('email', $event)" /></label>
+          <label><span>Timezone</span><input name="outletTimezone" required minlength="2" maxlength="80" [ngModel]="outletDraft().timezone" (ngModelChange)="setOutletField('timezone', $event)" /></label>
+          <label><span>Currency</span><input name="outletCurrency" required minlength="3" maxlength="3" pattern="[A-Za-z]{3}" [ngModel]="outletDraft().currency" (ngModelChange)="setOutletField('currency', $event.toUpperCase())" /></label>
+          <label *ngIf="viewMode() !== 'new'"><span>Status</span><select name="outletStatus" [ngModel]="outletDraft().status" (ngModelChange)="setOutletField('status', $event)"><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option></select></label>
+        </div>
+      </fieldset>
+      <p class="record-meta" *ngIf="outletRecord() as record">Created {{ record.createdAt | date:'medium' }} · Updated {{ record.updatedAt | date:'medium' }}</p>
+    </form>
+  </ng-container>
+</section>

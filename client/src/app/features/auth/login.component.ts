@@ -18,12 +18,12 @@ export class LoginComponent {
   public readonly errorMessage = signal('');
 
   public readonly form = this.fb.group({
-    username: ['', [Validators.required, Validators.minLength(3)]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
   constructor(
-    private readonly authService: AuthService,
+    public readonly authService: AuthService,
     private readonly router: Router
   ) {}
 
@@ -35,22 +35,27 @@ export class LoginComponent {
 
     this.loading.set(true);
     this.errorMessage.set('');
-    this.authService.logout();
-    const payload = this.form.getRawValue() as { username: string; password: string };
+    const payload = this.form.getRawValue();
 
     this.authService.login({
-      username: (payload.username || '').trim().toLowerCase(),
-      password: payload.password,
+      email: payload.email ?? '',
+      password: payload.password ?? '',
     }).subscribe({
       next: () => {
         this.loading.set(false);
-        this.router.navigateByUrl('/dashboard');
+        void this.router.navigateByUrl(this.returnUrl());
       },
       error: (err) => {
-        const msg = err?.error?.message || 'Login failed. Please check your credentials.';
-        this.errorMessage.set(msg);
+        this.errorMessage.set(err?.userMessage ?? 'Sign-in failed. Check your credentials and try again.');
         this.loading.set(false);
       },
     });
+  }
+
+  private returnUrl(): string {
+    const value = this.router.parseUrl(this.router.url).queryParams['returnUrl'];
+    return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')
+      ? value
+      : '/context';
   }
 }

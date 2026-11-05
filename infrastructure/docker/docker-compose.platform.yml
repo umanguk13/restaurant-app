@@ -1,0 +1,56 @@
+# Local development/acceptance only. Defaults below are not production credentials.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-restaurant_app}
+      POSTGRES_USER: ${DB_USER:-restaurant_dev}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-restaurant_dev_only}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
+  application:
+    profiles: ["platform"]
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgres://${DB_USER:-restaurant_dev}:${DB_PASSWORD:-restaurant_dev_only}@postgres:5432/${DB_NAME:-restaurant_app}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-development-only-access-secret-change-before-deploy-049}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-development-only-refresh-secret-change-before-deploy-049}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      OPENAPI_ENABLED: ${OPENAPI_ENABLED:-true}
+      REDIS_ENABLED: ${REDIS_ENABLED:-false}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "node dist/server/infrastructure/database/migrate.js up && node dist/server/server.js"]
+
+volumes:
+  postgres_data:
