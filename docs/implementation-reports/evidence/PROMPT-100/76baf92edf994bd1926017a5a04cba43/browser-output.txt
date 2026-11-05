@@ -1,0 +1,349 @@
+> restaurant-prompt100-browser-tests@1.0.0 test
+> playwright test --config=playwright.config.cjs
+
+Prompt 100 synthetic fixture setup passed; verified PostgreSQL identity and 36 migrations; credentials withheld.
+
+Running 12 tests using 1 worker
+
+  ✘   1 tests/restaurant-outlet.acceptance.spec.cjs:85:1 › 01 authorized administrator logs in and opens restaurant administration (12.7s)
+  ✘   2 tests/restaurant-outlet.acceptance.spec.cjs:94:1 › 02 restaurant and outlet lists contain API-backed tenant records (45.2s)
+  ✘   3 tests/restaurant-outlet.acceptance.spec.cjs:116:1 › 03 restaurant and outlet detail forms show persisted API values (12.5s)
+  ✘   4 tests/restaurant-outlet.acceptance.spec.cjs:128:1 › 04 creation of restaurant and outlet survives navigation and reload (45.1s)
+  ✘   5 tests/restaurant-outlet.acceptance.spec.cjs:167:1 › 05 restaurant and outlet updates persist after navigation and reload (339ms)
+  ✘   6 tests/restaurant-outlet.acceptance.spec.cjs:204:1 › 06 restaurant and outlet pagination show correct page contents and totals (11.7s)
+  ✘   7 tests/restaurant-outlet.acceptance.spec.cjs:227:1 › 07 empty successful API response shows the authorized empty state (11.7s)
+  ✘   8 tests/restaurant-outlet.acceptance.spec.cjs:240:1 › 08 API failure shows an error without a misleading empty state (11.5s)
+  ✘   9 tests/restaurant-outlet.acceptance.spec.cjs:258:1 › 09 invalid restaurant and outlet input is visibly rejected (45.2s)
+  ✘  10 tests/restaurant-outlet.acceptance.spec.cjs:283:1 › 10 restricted outlet-scoped user is denied outlet creation (11.3s)
+  ✘  11 tests/restaurant-outlet.acceptance.spec.cjs:299:1 › 11 permitted context switching stays scoped and foreign tenant access is denied (13.0s)
+  ✘  12 tests/restaurant-outlet.acceptance.spec.cjs:335:1 › 12 created records retain parent relationships and required create/update audit events (416ms)
+
+
+  1) tests/restaurant-outlet.acceptance.spec.cjs:85:1 › 01 authorized administrator logs in and opens restaurant administration 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('heading', { name: 'Restaurants', exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByRole('heading', { name: 'Restaurants', exact: true })[22m
+
+
+      87 |   await selectWorkspace(page, fixture.workspaceA.id);
+      88 |   await page.goto('/restaurant');
+    > 89 |   await expect(page.getByRole('heading', { name: 'Restaurants', exact: true })).toBeVisible();
+         |                                                                                 ^
+      90 |   await expect(page.getByRole('row', { name: new RegExp(fixture.restaurantA.name) })).toBeVisible();
+      91 |   await page.screenshot({ path: '/tmp/prompt100-evidence/01-authenticated-restaurant-list.png', fullPage: true });
+      92 | });
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:89:81
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-edd56-s-restaurant-administration/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-edd56-s-restaurant-administration/error-context.md
+
+  2) tests/restaurant-outlet.acceptance.spec.cjs:94:1 › 02 restaurant and outlet lists contain API-backed tenant records 
+
+    [31mTest timeout of 45000ms exceeded.[39m
+
+    Error: page.waitForResponse: Test timeout of 45000ms exceeded.
+
+       95 |   await login(page, fixture.adminA);
+       96 |   await selectWorkspace(page, fixture.workspaceA.id);
+    >  97 |   const restaurantResponse = page.waitForResponse((response) =>
+          |                                   ^
+       98 |     response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/v1/restaurants' &&
+       99 |     response.status() === 200,
+      100 |   );
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:97:35
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-6ef2b-n-API-backed-tenant-records/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-6ef2b-n-API-backed-tenant-records/error-context.md
+
+  3) tests/restaurant-outlet.acceptance.spec.cjs:116:1 › 03 restaurant and outlet detail forms show persisted API values 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveValue[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: locator('input[name="restaurantName"]')
+    Expected: [32m"Prompt 100 Restaurant 01"[39m
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toHaveValue" with timeout 10000ms[22m
+    [2m  - waiting for locator('input[name="restaurantName"]')[22m
+
+
+      118 |   await selectWorkspace(page, fixture.workspaceA.id);
+      119 |   await page.goto(`/restaurant/${fixture.restaurantA.id}`);
+    > 120 |   await expect(page.locator('input[name="restaurantName"]')).toHaveValue(fixture.restaurantA.name);
+          |                                                              ^
+      121 |
+      122 |   await selectRestaurant(page, fixture.restaurantA.id);
+      123 |   await page.goto(`/outlets/${fixture.outletA1.id}`);
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:120:62
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-6db48-s-show-persisted-API-values/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-6db48-s-show-persisted-API-values/error-context.md
+
+  4) tests/restaurant-outlet.acceptance.spec.cjs:128:1 › 04 creation of restaurant and outlet survives navigation and reload 
+
+    [31mTest timeout of 45000ms exceeded.[39m
+
+    Error: locator.fill: Test timeout of 45000ms exceeded.
+    Call log:
+    [2m  - waiting for getByLabel('Restaurant name')[22m
+
+
+      50 |
+      51 | async function fillRestaurant(page, name, code) {
+    > 52 |   await page.getByLabel('Restaurant name').fill(name);
+         |                                            ^
+      53 |   await page.getByLabel('Code', { exact: true }).fill(code);
+      54 |   await page.getByLabel('Timezone').fill('Asia/Kolkata');
+      55 |   await page.getByLabel('Currency').fill('INR');
+        at fillRestaurant (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:52:44)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:132:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-d37d2-vives-navigation-and-reload/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-d37d2-vives-navigation-and-reload/error-context.md
+
+  5) tests/restaurant-outlet.acceptance.spec.cjs:167:1 › 05 restaurant and outlet updates persist after navigation and reload 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m1[39m
+    Received: [31m0[39m
+
+      167 | test('05 restaurant and outlet updates persist after navigation and reload', async ({ page }) => {
+      168 |   const restaurant = await dbQuery('SELECT id FROM restaurants WHERE code = $1', [fixture.createdRestaurantCode]);
+    > 169 |   expect(restaurant.rowCount).toBe(1);
+          |                               ^
+      170 |   const restaurantId = restaurant.rows[0].id;
+      171 |
+      172 |   await login(page, fixture.adminA);
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:169:31
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-e7321-after-navigation-and-reload/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) tests/restaurant-outlet.acceptance.spec.cjs:204:1 › 06 restaurant and outlet pagination show correct page contents and totals 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoContainText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByRole('navigation', { name: 'Restaurant pages' })
+    Expected substring: [32m"Page 1 of 2 · 22 restaurants"[39m
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toContainText" with timeout 10000ms[22m
+    [2m  - waiting for getByRole('navigation', { name: 'Restaurant pages' })[22m
+
+
+      206 |   await selectWorkspace(page, fixture.workspaceA.id);
+      207 |   await page.goto('/restaurant');
+    > 208 |   await expect(page.getByRole('navigation', { name: 'Restaurant pages' })).toContainText('Page 1 of 2 · 22 restaurants');
+          |                                                                            ^
+      209 |   await expect(page.getByRole('row', { name: new RegExp(fixture.restaurantA.name) })).toBeVisible();
+      210 |   await expect(page.getByRole('row', { name: new RegExp(fixture.restaurantA21.name) })).toHaveCount(0);
+      211 |   await page.getByRole('navigation', { name: 'Restaurant pages' }).getByRole('button', { name: 'Next' }).click();
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:208:76
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-3c83a-ct-page-contents-and-totals/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-3c83a-ct-page-contents-and-totals/error-context.md
+
+  7) tests/restaurant-outlet.acceptance.spec.cjs:227:1 › 07 empty successful API response shows the authorized empty state 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByText('No restaurants are available in this authorized scope.')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByText('No restaurants are available in this authorized scope.')[22m
+
+
+      229 |   await selectWorkspace(page, fixture.workspaceEmpty.id);
+      230 |   await page.goto('/restaurant');
+    > 231 |   await expect(page.getByText('No restaurants are available in this authorized scope.')).toBeVisible();
+          |                                                                                          ^
+      232 |   await expect(page.getByRole('alert')).toHaveCount(0);
+      233 |   await selectWorkspace(page, fixture.workspaceA.id);
+      234 |   await selectRestaurant(page, fixture.restaurantA21.id);
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:231:90
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-62e9c--the-authorized-empty-state/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-62e9c--the-authorized-empty-state/error-context.md
+
+  8) tests/restaurant-outlet.acceptance.spec.cjs:240:1 › 08 API failure shows an error without a misleading empty state 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('alert')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByRole('alert')[22m
+
+
+      246 |   });
+      247 |   await page.goto('/restaurant');
+    > 248 |   await expect(page.getByRole('alert')).toBeVisible();
+          |                                         ^
+      249 |   await expect(page.getByText('No restaurants are available in this authorized scope.')).toHaveCount(0);
+      250 |   await page.unrouteAll({ behavior: 'wait' });
+      251 |   await selectRestaurant(page, fixture.restaurantA.id);
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:248:41
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-dd968-ut-a-misleading-empty-state/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-dd968-ut-a-misleading-empty-state/error-context.md
+
+  9) tests/restaurant-outlet.acceptance.spec.cjs:258:1 › 09 invalid restaurant and outlet input is visibly rejected 
+
+    [31mTest timeout of 45000ms exceeded.[39m
+
+    Error: locator.fill: Test timeout of 45000ms exceeded.
+    Call log:
+    [2m  - waiting for getByLabel('Restaurant name')[22m
+
+
+      50 |
+      51 | async function fillRestaurant(page, name, code) {
+    > 52 |   await page.getByLabel('Restaurant name').fill(name);
+         |                                            ^
+      53 |   await page.getByLabel('Code', { exact: true }).fill(code);
+      54 |   await page.getByLabel('Timezone').fill('Asia/Kolkata');
+      55 |   await page.getByLabel('Currency').fill('INR');
+        at fillRestaurant (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:52:44)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:262:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-c0aee-t-input-is-visibly-rejected/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-c0aee-t-input-is-visibly-rejected/error-context.md
+
+  10) tests/restaurant-outlet.acceptance.spec.cjs:283:1 › 10 restricted outlet-scoped user is denied outlet creation 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByLabel('Workspace')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByLabel('Workspace')[22m
+
+
+      24 | async function selectWorkspace(page, workspaceId) {
+      25 |   const selector = page.getByLabel('Workspace');
+    > 26 |   await expect(selector).toBeVisible();
+         |                          ^
+      27 |   const alreadySelected = await selector.inputValue() === workspaceId;
+      28 |   const refreshed = alreadySelected ? Promise.resolve(null) : page.waitForResponse((response) =>
+      29 |     response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/v1/auth/context-options' &&
+        at selectWorkspace (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:26:26)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:285:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-f1c4e-r-is-denied-outlet-creation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-f1c4e-r-is-denied-outlet-creation/error-context.md
+
+  11) tests/restaurant-outlet.acceptance.spec.cjs:299:1 › 11 permitted context switching stays scoped and foreign tenant access is denied 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('row', { name: /Prompt 100 Outlet A1/ })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 10000ms[22m
+    [2m  - waiting for getByRole('row', { name: /Prompt 100 Outlet A1/ })[22m
+
+
+      302 |   await selectRestaurant(page, fixture.restaurantA.id);
+      303 |   await page.goto('/outlets');
+    > 304 |   await expect(page.getByRole('row', { name: new RegExp(fixture.outletA1.name) })).toBeVisible();
+          |                                                                                    ^
+      305 |   await selectRestaurant(page, fixture.restaurantA2.id);
+      306 |   await page.goto('/outlets');
+      307 |   await expect(page.getByRole('row', { name: new RegExp(fixture.outletA2.name) })).toBeVisible();
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:304:84
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-4ff3d-ign-tenant-access-is-denied/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-4ff3d-ign-tenant-access-is-denied/error-context.md
+
+  12) tests/restaurant-outlet.acceptance.spec.cjs:335:1 › 12 created records retain parent relationships and required create/update audit events 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m1[39m
+    Received: [31m0[39m
+
+      336 |   const restaurant = await dbQuery('SELECT id, workspace_id, name FROM restaurants WHERE code = $1', [fixture.createdRestaurantCode]);
+      337 |   const outlet = await dbQuery('SELECT id, restaurant_id, name FROM outlets WHERE code = $1', [fixture.createdOutletCode]);
+    > 338 |   expect(restaurant.rowCount).toBe(1);
+          |                               ^
+      339 |   expect(outlet.rowCount).toBe(1);
+      340 |   const restaurantId = restaurant.rows[0].id;
+      341 |   const outletId = outlet.rows[0].id;
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:338:31
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-a4849--create-update-audit-events/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12 failed
+    tests/restaurant-outlet.acceptance.spec.cjs:85:1 › 01 authorized administrator logs in and opens restaurant administration 
+    tests/restaurant-outlet.acceptance.spec.cjs:94:1 › 02 restaurant and outlet lists contain API-backed tenant records 
+    tests/restaurant-outlet.acceptance.spec.cjs:116:1 › 03 restaurant and outlet detail forms show persisted API values 
+    tests/restaurant-outlet.acceptance.spec.cjs:128:1 › 04 creation of restaurant and outlet survives navigation and reload 
+    tests/restaurant-outlet.acceptance.spec.cjs:167:1 › 05 restaurant and outlet updates persist after navigation and reload 
+    tests/restaurant-outlet.acceptance.spec.cjs:204:1 › 06 restaurant and outlet pagination show correct page contents and totals 
+    tests/restaurant-outlet.acceptance.spec.cjs:227:1 › 07 empty successful API response shows the authorized empty state 
+    tests/restaurant-outlet.acceptance.spec.cjs:240:1 › 08 API failure shows an error without a misleading empty state 
+    tests/restaurant-outlet.acceptance.spec.cjs:258:1 › 09 invalid restaurant and outlet input is visibly rejected 
+    tests/restaurant-outlet.acceptance.spec.cjs:283:1 › 10 restricted outlet-scoped user is denied outlet creation 
+    tests/restaurant-outlet.acceptance.spec.cjs:299:1 › 11 permitted context switching stays scoped and foreign tenant access is denied 
+    tests/restaurant-outlet.acceptance.spec.cjs:335:1 › 12 created records retain parent relationships and required create/update audit events

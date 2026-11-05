@@ -1,0 +1,13 @@
+# Repository development rules
+
+- Before editing, read the exact approved task, relevant source, tests, API contracts, latest implementation reports, and [core roadmap](../docs/restaurant-platform/CORE-APPLICATION-COMPLETION-ROADMAP.md). Verify prerequisites against current evidence, not conversation summaries alone.
+- Preserve the existing Angular structure and CUBA-inspired styling, Node.js/TypeScript, Express (not NestJS), PostgreSQL, Sequelize (not TypeORM), and Clean Architecture boundaries. Reuse established contracts, naming, helpers, migrations, and tests.
+- Preserve Organization -> Workspace -> Restaurant -> Outlet ownership, authentication, capability checks, validation, and transaction boundaries. Never weaken authorization or validation to obtain passing tests.
+- Inspect Git status, branch, revision, and staging before changes. Preserve unrelated modified/untracked work. Do not reset, clean, stash, discard, stage, commit, or push unless explicitly authorized.
+- Implement only one explicitly identified, approved prompt per invocation. Do not start the next prompt automatically. Follow the [workflow](../docs/ai-workflow/README.md) and [batch tracker](../docs/ai-workflow/BATCH-TRACKER.md); an unapproved batch or task is not execution authority.
+- Do not change Zomato/Swiggy or other aggregator integration behavior/capabilities without separate explicit authorization. `PHASE_A_BLOCKED` does not prohibit independent core work.
+- Never use production/shared/fallback databases for acceptance. Verify disposable target identity and ownership before migrations/fixtures; preserve isolation and perform ownership-checked cleanup. Never expose credentials in source, logs, reports, or prompts.
+- Run the smallest relevant existing checks. Verify scripts before use; do not assume a named lint/test script is configured or non-destructive. Documentation-only work needs document validation, not database execution.
+- Report exact commands, exit results, environment, counts, and limitations. Never claim a command passed unless it ran and its result is known. Distinguish unit, HTTP/integration, real PostgreSQL runtime, authenticated browser, build/type-check, and manual evidence. Skipped tests are not runtime passes; a page or API test is not browser acceptance.
+- Make roadmap/completion claims only from evidence. Clearly label prior reports as historical, proposed work as unimplemented, and unrun checks as not run. Surface failures and blockers without success-shaped fallbacks.
+- Produce the requested final report using the [report structure](../docs/ai-workflow/README.md#final-report-structure). A generated report is not acceptance or human approval.

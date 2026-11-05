@@ -1,0 +1,154 @@
+﻿{
+    "RunId":  "76baf92edf994bd1926017a5a04cba43",
+    "Context":  "desktop-linux",
+    "Engine":  "linux|29.8.1",
+    "DatabaseIdentity":  "7703648929843126311|restaurant_prompt100_acceptance|prompt100_runtime|180006",
+    "Migrations":  "36|001-create-tenancy|036-fence-aggregator-event-claims",
+    "BrowserExitCode":  1,
+    "Failure":  "Playwright browser acceptance failed with exit code 1.",
+    "CleanupErrors":  [
+                          "Browser evidence collection: docker cp 56261a109f4bfa8ede8df469f00d4c2001d77f39852229418db7c3948afc2497:/tmp/prompt100-evidence/. D:\\Project\\restaurant-app\\docs\\implementation-reports\\evidence\\PROMPT-100\\76baf92edf994bd1926017a5a04cba43 failed with exit code 1: Error response from daemon: Could not find the file /tmp/prompt100-evidence/. in container 56261a109f4bfa8ede8df469f00d4c2001d77f39852229418db7c3948afc2497"
+                      ],
+    "Before":  {
+                   "Containers":  [
+                                      {
+                                          "Command":  "\"/usr/bin/buildkitd-entrypoint\"",
+                                          "CreatedAt":  "2026-10-17 10:04:30 +0530 IST",
+                                          "HealthStatus":  "none",
+                                          "ID":  "0cdad430bb39a390fc86017cffe18573437070a3e39d39be3aa6f7d81bfde466",
+                                          "Image":  "moby/buildkit:buildx-stable-1",
+                                          "Labels":  "desktop.docker.io/ports.scheme=v2",
+                                          "LocalVolumes":  "1",
+                                          "Mounts":  "buildx_buildkit_default_state",
+                                          "Names":  "buildx_buildkit_default",
+                                          "Networks":  "bridge",
+                                          "Platform":  {
+                                                           "architecture":  "amd64",
+                                                           "os":  "linux"
+                                                       },
+                                          "Ports":  "",
+                                          "RunningFor":  "2 weeks ago",
+                                          "Size":  "41kB (virtual 251MB)",
+                                          "State":  "running",
+                                          "Status":  "Up 13 hours"
+                                      },
+                                      {
+                                          "Command":  "\"docker-entrypoint.sh redis-server\"",
+                                          "CreatedAt":  "2026-10-01 14:44:24 +0530 IST",
+                                          "HealthStatus":  "none",
+                                          "ID":  "351f1cdc2693b24962897c7120657868d2988bfc95ad61b286f8d6462d391266",
+                                          "Image":  "redis",
+                                          "Labels":  "desktop.docker.io/ports.scheme=v2,desktop.docker.io/ports/6379/tcp=:6379",
+                                          "LocalVolumes":  "0",
+                                          "Mounts":  "",
+                                          "Names":  "redis",
+                                          "Networks":  "bridge",
+                                          "Platform":  {
+                                                           "architecture":  "amd64",
+                                                           "os":  "linux"
+                                                       },
+                                          "Ports":  "",
+                                          "RunningFor":  "4 weeks ago",
+                                          "Size":  "28.7kB (virtual 155MB)",
+                                          "State":  "exited",
+                                          "Status":  "Exited (0) 8 days ago"
+                                      }
+                                  ],
+                   "Networks":  [
+                                    "6e17f9ddae7b",
+                                    "ab7a620d6f1c",
+                                    "e8e2fe17a784"
+                                ],
+                   "Volumes":  [
+                                   "16bc4afb1639ca4b4c4ac49879647d69ef3165ab59591aa33eb71290181b59dc",
+                                   "7355467e441c05bad36c1b4d84dcc81a870e53b4c7e4a7c50e5ff0cee3dc314b",
+                                   "82352501687c11b8aa946a7b6ca70ba3be76d2431e36f54dc65c69a5b89e787e",
+                                   "b2512392ecf4e90fc6d10f5ac9721ad1d88b7b69bc9924c1f29d7c7a1decfb55",
+                                   "b3158568dd18ed6bebaa1168fc326d1897bf8454e43ee0d794cf7bfe4b7a2024",
+                                   "be26adef61d6eaa46f61868e01f438d5cf8eefe84f57a378623f3d7f6b867778",
+                                   "buildx_buildkit_default_state",
+                                   "c9c814df82b09e551e4f3bb24810d3d1ed4c328a2d74c6001c33e82f90584d2b",
+                                   "e08ef1ae97e2f7df135a8af2a6606d216f0d6bf90fc418ccfee397451f0d0598",
+                                   "e966278f27c698a9f2360a493714363e54314aba1693b108f9b336d1a66aa56e",
+                                   "ff205a8061de2b12914135f8e54914fdd191018942201866f0d4c1deb9a3c69d",
+                                   "restaurant_051r_acceptance_pgdata_20261004",
+                                   "restaurant_prompt050_postgres_data"
+                               ],
+                   "Images":  [
+                                  "sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5",
+                                  "sha256:6f81e8915c60b065a524e6967e0ad1c639ba6efa84d669f823683ea04d9150ee",
+                                  "sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea"
+                              ]
+               },
+    "After":  {
+                  "Containers":  [
+                                     {
+                                         "Command":  "\"/usr/bin/buildkitd-entrypoint\"",
+                                         "CreatedAt":  "2026-10-17 10:04:30 +0530 IST",
+                                         "HealthStatus":  "none",
+                                         "ID":  "0cdad430bb39a390fc86017cffe18573437070a3e39d39be3aa6f7d81bfde466",
+                                         "Image":  "moby/buildkit:buildx-stable-1",
+                                         "Labels":  "desktop.docker.io/ports.scheme=v2",
+                                         "LocalVolumes":  "1",
+                                         "Mounts":  "buildx_buildkit_default_state",
+                                         "Names":  "buildx_buildkit_default",
+                                         "Networks":  "bridge",
+                                         "Platform":  {
+                                                          "architecture":  "amd64",
+                                                          "os":  "linux"
+                                                      },
+                                         "Ports":  "",
+                                         "RunningFor":  "2 weeks ago",
+                                         "Size":  "41kB (virtual 251MB)",
+                                         "State":  "running",
+                                         "Status":  "Up 13 hours"
+                                     },
+                                     {
+                                         "Command":  "\"docker-entrypoint.sh redis-server\"",
+                                         "CreatedAt":  "2026-10-01 14:44:24 +0530 IST",
+                                         "HealthStatus":  "none",
+                                         "ID":  "351f1cdc2693b24962897c7120657868d2988bfc95ad61b286f8d6462d391266",
+                                         "Image":  "redis",
+                                         "Labels":  "desktop.docker.io/ports.scheme=v2,desktop.docker.io/ports/6379/tcp=:6379",
+                                         "LocalVolumes":  "0",
+                                         "Mounts":  "",
+                                         "Names":  "redis",
+                                         "Networks":  "bridge",
+                                         "Platform":  {
+                                                          "architecture":  "amd64",
+                                                          "os":  "linux"
+                                                      },
+                                         "Ports":  "",
+                                         "RunningFor":  "4 weeks ago",
+                                         "Size":  "28.7kB (virtual 155MB)",
+                                         "State":  "exited",
+                                         "Status":  "Exited (0) 8 days ago"
+                                     }
+                                 ],
+                  "Networks":  [
+                                   "6e17f9ddae7b",
+                                   "ab7a620d6f1c",
+                                   "e8e2fe17a784"
+                               ],
+                  "Volumes":  [
+                                  "16bc4afb1639ca4b4c4ac49879647d69ef3165ab59591aa33eb71290181b59dc",
+                                  "7355467e441c05bad36c1b4d84dcc81a870e53b4c7e4a7c50e5ff0cee3dc314b",
+                                  "82352501687c11b8aa946a7b6ca70ba3be76d2431e36f54dc65c69a5b89e787e",
+                                  "b2512392ecf4e90fc6d10f5ac9721ad1d88b7b69bc9924c1f29d7c7a1decfb55",
+                                  "b3158568dd18ed6bebaa1168fc326d1897bf8454e43ee0d794cf7bfe4b7a2024",
+                                  "be26adef61d6eaa46f61868e01f438d5cf8eefe84f57a378623f3d7f6b867778",
+                                  "buildx_buildkit_default_state",
+                                  "c9c814df82b09e551e4f3bb24810d3d1ed4c328a2d74c6001c33e82f90584d2b",
+                                  "e08ef1ae97e2f7df135a8af2a6606d216f0d6bf90fc418ccfee397451f0d0598",
+                                  "e966278f27c698a9f2360a493714363e54314aba1693b108f9b336d1a66aa56e",
+                                  "ff205a8061de2b12914135f8e54914fdd191018942201866f0d4c1deb9a3c69d",
+                                  "restaurant_051r_acceptance_pgdata_20261004",
+                                  "restaurant_prompt050_postgres_data"
+                              ],
+                  "Images":  [
+                                 "sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5",
+                                 "sha256:6f81e8915c60b065a524e6967e0ad1c639ba6efa84d669f823683ea04d9150ee",
+                                 "sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea"
+                             ]
+              }
+}

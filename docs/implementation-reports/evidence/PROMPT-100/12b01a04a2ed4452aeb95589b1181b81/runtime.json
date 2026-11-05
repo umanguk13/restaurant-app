@@ -1,0 +1,340 @@
+{
+    "RunId":  "12b01a04a2ed4452aeb95589b1181b81",
+    "BaselineEvidencePath":  "D:\\Project\\restaurant-app\\docs\\implementation-reports\\evidence\\PROMPT-100\\approved-baseline-27eec5f3ba674c3bacd64eb33d1b372b.json",
+    "Context":  "desktop-linux",
+    "Engine":  "linux|29.8.1",
+    "DatabaseIdentity":  "7703825776130760743|restaurant_prompt100_acceptance|prompt100_runtime|180006",
+    "Migrations":  "36|001-create-tenancy|036-fence-aggregator-event-claims",
+    "RequiredMigrations":  [
+                               "001-create-tenancy",
+                               "002-create-access",
+                               "003-create-authentication",
+                               "004-create-audit-logs",
+                               "005-create-restaurant-admin",
+                               "006-create-catalog",
+                               "007-create-orders",
+                               "008-create-online-ordering",
+                               "009-create-inventory",
+                               "010-create-procurement",
+                               "011-create-payments",
+                               "012-create-customers",
+                               "013-create-loyalty",
+                               "014-create-reporting",
+                               "015-create-notifications",
+                               "016-create-workforce",
+                               "017-create-workforce-leave",
+                               "018-create-workforce-performance",
+                               "019-harden-workforce-performance-concurrency",
+                               "020-create-expenses-cash",
+                               "021-seed-expense-capability-fix",
+                               "022-create-feedback",
+                               "023-create-crm-engagement",
+                               "024-create-stored-value",
+                               "025-add-wallet-order-tender",
+                               "026-add-gift-card-order-tender",
+                               "027-create-integration-permissions",
+                               "028-create-kitchen",
+                               "029-create-inventory-reorder-config",
+                               "030-create-inventory-recipes",
+                               "031-create-inventory-consumptions",
+                               "032-create-inventory-consumption-reversals",
+                               "033-add-completed-order-void",
+                               "034-create-aggregator-foundation",
+                               "035-enforce-null-outlet-order-idempotency",
+                               "036-fence-aggregator-event-claims"
+                           ],
+    "AppliedMigrations":  [
+                              "001-create-tenancy",
+                              "002-create-access",
+                              "003-create-authentication",
+                              "004-create-audit-logs",
+                              "005-create-restaurant-admin",
+                              "006-create-catalog",
+                              "007-create-orders",
+                              "008-create-online-ordering",
+                              "009-create-inventory",
+                              "010-create-procurement",
+                              "011-create-payments",
+                              "012-create-customers",
+                              "013-create-loyalty",
+                              "014-create-reporting",
+                              "015-create-notifications",
+                              "016-create-workforce",
+                              "017-create-workforce-leave",
+                              "018-create-workforce-performance",
+                              "019-harden-workforce-performance-concurrency",
+                              "020-create-expenses-cash",
+                              "021-seed-expense-capability-fix",
+                              "022-create-feedback",
+                              "023-create-crm-engagement",
+                              "024-create-stored-value",
+                              "025-add-wallet-order-tender",
+                              "026-add-gift-card-order-tender",
+                              "027-create-integration-permissions",
+                              "028-create-kitchen",
+                              "029-create-inventory-reorder-config",
+                              "030-create-inventory-recipes",
+                              "031-create-inventory-consumptions",
+                              "032-create-inventory-consumption-reversals",
+                              "033-add-completed-order-void",
+                              "034-create-aggregator-foundation",
+                              "035-enforce-null-outlet-order-idempotency",
+                              "036-fence-aggregator-event-claims"
+                          ],
+    "Topology":  {
+                     "Network":  {
+                                     "Name":  "restaurant_prompt100_internal",
+                                     "Id":  "2cbcb0ee2649043c5e0febbb97da1e9b53ec3d8e8a4adc59039a0868331b2790",
+                                     "Driver":  "bridge",
+                                     "Internal":  true,
+                                     "ComposeProject":  "restaurant-prompt100-browser",
+                                     "AttachedContainers":  [
+                                                                "restaurant_prompt100_postgres",
+                                                                "restaurant_prompt100_frontend",
+                                                                "restaurant_prompt100_api",
+                                                                "restaurant_prompt100_browser"
+                                                            ]
+                                 },
+                     "Volume":  {
+                                    "Name":  "restaurant_prompt100_data",
+                                    "Driver":  "local",
+                                    "ComposeProject":  "restaurant-prompt100-browser",
+                                    "HasDriverOptions":  false
+                                },
+                     "Containers":  [
+                                        {
+                                            "Name":  "restaurant_prompt100_postgres",
+                                            "Id":  "704f42413c90d6b8a209ee63429bd0989000841d52f9e78f7a8804aa7de39a0f",
+                                            "State":  "running",
+                                            "ComposeProject":  "restaurant-prompt100-browser",
+                                            "Networks":  [
+                                                             "restaurant_prompt100_internal"
+                                                         ],
+                                            "Privileged":  false,
+                                            "PublishAllPorts":  false,
+                                            "HostPortBindings":  [
+
+                                                                 ],
+                                            "Mounts":  [
+                                                           {
+                                                               "Type":  "volume",
+                                                               "Name":  "restaurant_prompt100_data",
+                                                               "Destination":  "/var/lib/postgresql"
+                                                           }
+                                                       ],
+                                            "TmpfsDestinations":  [
+
+                                                                  ],
+                                            "ReadonlyRootfs":  false,
+                                            "CapDrop":  [
+                                                            null
+                                                        ],
+                                            "SecurityOpt":  [
+                                                                null
+                                                            ]
+                                        },
+                                        {
+                                            "Name":  "restaurant_prompt100_api",
+                                            "Id":  "9b46f2e5966582e43f7977c7cbeda32b892ea3263a737bb2344c067def70df83",
+                                            "State":  "running",
+                                            "ComposeProject":  "restaurant-prompt100-browser",
+                                            "Networks":  [
+                                                             "restaurant_prompt100_internal"
+                                                         ],
+                                            "Privileged":  false,
+                                            "PublishAllPorts":  false,
+                                            "HostPortBindings":  [
+
+                                                                 ],
+                                            "Mounts":  [
+
+                                                       ],
+                                            "TmpfsDestinations":  [
+
+                                                                  ],
+                                            "ReadonlyRootfs":  false,
+                                            "CapDrop":  [
+                                                            null
+                                                        ],
+                                            "SecurityOpt":  [
+                                                                null
+                                                            ]
+                                        },
+                                        {
+                                            "Name":  "restaurant_prompt100_frontend",
+                                            "Id":  "99c2a499b15ceaeed599602167622d2a57118f9624a7f9be4f02ee9fc695d7c9",
+                                            "State":  "running",
+                                            "ComposeProject":  "restaurant-prompt100-browser",
+                                            "Networks":  [
+                                                             "restaurant_prompt100_internal"
+                                                         ],
+                                            "Privileged":  false,
+                                            "PublishAllPorts":  false,
+                                            "HostPortBindings":  [
+
+                                                                 ],
+                                            "Mounts":  [
+
+                                                       ],
+                                            "TmpfsDestinations":  [
+
+                                                                  ],
+                                            "ReadonlyRootfs":  false,
+                                            "CapDrop":  [
+                                                            null
+                                                        ],
+                                            "SecurityOpt":  [
+                                                                null
+                                                            ]
+                                        },
+                                        {
+                                            "Name":  "restaurant_prompt100_browser",
+                                            "Id":  "e83473a7fb66ad3ca5cccb80c8a6d9186be25643c3cb2c685d03c7471c5cd1d0",
+                                            "State":  "running",
+                                            "ComposeProject":  "restaurant-prompt100-browser",
+                                            "Networks":  [
+                                                             "restaurant_prompt100_internal"
+                                                         ],
+                                            "Privileged":  false,
+                                            "PublishAllPorts":  false,
+                                            "HostPortBindings":  [
+
+                                                                 ],
+                                            "Mounts":  [
+
+                                                       ],
+                                            "TmpfsDestinations":  [
+                                                                      "/tmp"
+                                                                  ],
+                                            "ReadonlyRootfs":  true,
+                                            "CapDrop":  [
+                                                            "ALL"
+                                                        ],
+                                            "SecurityOpt":  [
+                                                                "no-new-privileges:true"
+                                                            ]
+                                        }
+                                    ],
+                     "Images":  [
+                                    {
+                                        "Tag":  "restaurant-prompt100-api:12b01a04a2ed4452aeb95589b1181b81",
+                                        "Id":  "sha256:c5fbfa4561f3f876dc8afd342ba89777899a19003de544b544efd2aeb3b92ed6"
+                                    },
+                                    {
+                                        "Tag":  "restaurant-prompt100-frontend:12b01a04a2ed4452aeb95589b1181b81",
+                                        "Id":  "sha256:5bc410036edfe2a56f7400a7f90a07e80d050f119f159b7a68d6265f6e93239a"
+                                    },
+                                    {
+                                        "Tag":  "restaurant-prompt100-browser:12b01a04a2ed4452aeb95589b1181b81",
+                                        "Id":  "sha256:f1eb5de3cb003e84de214adb43bb57441f7c5e55391426282a1327341ca916e8"
+                                    }
+                                ]
+                 },
+    "BrowserExitCode":  0,
+    "Failure":  null,
+    "CleanupErrors":  [
+
+                      ],
+    "Before":  {
+                   "Containers":  [
+                                      {
+                                          "ID":  "0cdad430bb39a390fc86017cffe18573437070a3e39d39be3aa6f7d81bfde466",
+                                          "Names":  "buildx_buildkit_default",
+                                          "State":  "running"
+                                      },
+                                      {
+                                          "ID":  "351f1cdc2693b24962897c7120657868d2988bfc95ad61b286f8d6462d391266",
+                                          "Names":  "redis",
+                                          "State":  "exited"
+                                      }
+                                  ],
+                   "Networks":  [
+                                    "a7675583c70f",
+                                    "ab7a620d6f1c",
+                                    "e8e2fe17a784"
+                                ],
+                   "NetworkNames":  [
+                                        "a7675583c70f|bridge",
+                                        "ab7a620d6f1c|host",
+                                        "e8e2fe17a784|none"
+                                    ],
+                   "Volumes":  [
+                                   "16bc4afb1639ca4b4c4ac49879647d69ef3165ab59591aa33eb71290181b59dc",
+                                   "7355467e441c05bad36c1b4d84dcc81a870e53b4c7e4a7c50e5ff0cee3dc314b",
+                                   "82352501687c11b8aa946a7b6ca70ba3be76d2431e36f54dc65c69a5b89e787e",
+                                   "b2512392ecf4e90fc6d10f5ac9721ad1d88b7b69bc9924c1f29d7c7a1decfb55",
+                                   "b3158568dd18ed6bebaa1168fc326d1897bf8454e43ee0d794cf7bfe4b7a2024",
+                                   "be26adef61d6eaa46f61868e01f438d5cf8eefe84f57a378623f3d7f6b867778",
+                                   "buildx_buildkit_default_state",
+                                   "c9c814df82b09e551e4f3bb24810d3d1ed4c328a2d74c6001c33e82f90584d2b",
+                                   "e08ef1ae97e2f7df135a8af2a6606d216f0d6bf90fc418ccfee397451f0d0598",
+                                   "e966278f27c698a9f2360a493714363e54314aba1693b108f9b336d1a66aa56e",
+                                   "ff205a8061de2b12914135f8e54914fdd191018942201866f0d4c1deb9a3c69d",
+                                   "restaurant_051r_acceptance_pgdata_20261004",
+                                   "restaurant_prompt050_postgres_data"
+                               ],
+                   "Images":  [
+                                  "sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5",
+                                  "sha256:4ae6ccfaf8a7dba2b59733e4983bf43efb9f3bddeee1004586d2507a196c09fa",
+                                  "sha256:6f81e8915c60b065a524e6967e0ad1c639ba6efa84d669f823683ea04d9150ee",
+                                  "sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea"
+                              ],
+                   "ImageTags":  [
+                                     "sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5|postgres:18-alpine",
+                                     "sha256:4ae6ccfaf8a7dba2b59733e4983bf43efb9f3bddeee1004586d2507a196c09fa|restaurant-prompt100-browser:local",
+                                     "sha256:6f81e8915c60b065a524e6967e0ad1c639ba6efa84d669f823683ea04d9150ee|redis:latest",
+                                     "sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea|moby/buildkit:buildx-stable-1"
+                                 ]
+               },
+    "After":  {
+                  "Containers":  [
+                                     {
+                                         "ID":  "0cdad430bb39a390fc86017cffe18573437070a3e39d39be3aa6f7d81bfde466",
+                                         "Names":  "buildx_buildkit_default",
+                                         "State":  "running"
+                                     },
+                                     {
+                                         "ID":  "351f1cdc2693b24962897c7120657868d2988bfc95ad61b286f8d6462d391266",
+                                         "Names":  "redis",
+                                         "State":  "exited"
+                                     }
+                                 ],
+                  "Networks":  [
+                                   "a7675583c70f",
+                                   "ab7a620d6f1c",
+                                   "e8e2fe17a784"
+                               ],
+                  "NetworkNames":  [
+                                       "a7675583c70f|bridge",
+                                       "ab7a620d6f1c|host",
+                                       "e8e2fe17a784|none"
+                                   ],
+                  "Volumes":  [
+                                  "16bc4afb1639ca4b4c4ac49879647d69ef3165ab59591aa33eb71290181b59dc",
+                                  "7355467e441c05bad36c1b4d84dcc81a870e53b4c7e4a7c50e5ff0cee3dc314b",
+                                  "82352501687c11b8aa946a7b6ca70ba3be76d2431e36f54dc65c69a5b89e787e",
+                                  "b2512392ecf4e90fc6d10f5ac9721ad1d88b7b69bc9924c1f29d7c7a1decfb55",
+                                  "b3158568dd18ed6bebaa1168fc326d1897bf8454e43ee0d794cf7bfe4b7a2024",
+                                  "be26adef61d6eaa46f61868e01f438d5cf8eefe84f57a378623f3d7f6b867778",
+                                  "buildx_buildkit_default_state",
+                                  "c9c814df82b09e551e4f3bb24810d3d1ed4c328a2d74c6001c33e82f90584d2b",
+                                  "e08ef1ae97e2f7df135a8af2a6606d216f0d6bf90fc418ccfee397451f0d0598",
+                                  "e966278f27c698a9f2360a493714363e54314aba1693b108f9b336d1a66aa56e",
+                                  "ff205a8061de2b12914135f8e54914fdd191018942201866f0d4c1deb9a3c69d",
+                                  "restaurant_051r_acceptance_pgdata_20261004",
+                                  "restaurant_prompt050_postgres_data"
+                              ],
+                  "Images":  [
+                                 "sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5",
+                                 "sha256:4ae6ccfaf8a7dba2b59733e4983bf43efb9f3bddeee1004586d2507a196c09fa",
+                                 "sha256:6f81e8915c60b065a524e6967e0ad1c639ba6efa84d669f823683ea04d9150ee",
+                                 "sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea"
+                             ],
+                  "ImageTags":  [
+                                    "sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5|postgres:18-alpine",
+                                    "sha256:4ae6ccfaf8a7dba2b59733e4983bf43efb9f3bddeee1004586d2507a196c09fa|restaurant-prompt100-browser:local",
+                                    "sha256:6f81e8915c60b065a524e6967e0ad1c639ba6efa84d669f823683ea04d9150ee|redis:latest",
+                                    "sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea|moby/buildkit:buildx-stable-1"
+                                ]
+              }
+}

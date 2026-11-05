@@ -1,0 +1,10 @@
+{
+    "RunId":  "ad3c8891cf4b4deb954557a3260799fd",
+    "RedactedAt":  "2026-11-03T11:46:12.7304681+05:30",
+    "Reason":  "Remove synthetic login identifiers from screenshot headers.",
+    "Method":  "Opaque top 96 pixels applied after capture.",
+    "Files":  [
+                  "01-authenticated-restaurant-list.png",
+                  "04-created-restaurant-detail.png"
+              ]
+}

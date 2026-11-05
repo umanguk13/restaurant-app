@@ -1,0 +1,98 @@
+Docker engine=29.8.1 os=linux
+ Image restaurant-prompt085-runtime:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 593B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile.prompt085-runtime
+#2 transferring dockerfile: 1.20kB 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:20-alpine
+#3 DONE 2.0s
+
+#4 [internal] load build context
+#4 transferring context: 38B 0.0s
+#4 ...
+
+#5 [1/5] FROM docker.io/library/node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
+#5 resolve docker.io/library/node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 0.1s done
+#5 DONE 0.1s
+
+#4 [internal] load build context
+#4 transferring context: 46.05kB 0.3s done
+#4 DONE 0.4s
+
+#6 [3/5] COPY package.json package-lock.json ./
+#6 CACHED
+
+#7 [4/5] RUN node --version && npm --version     && sha256sum package.json package-lock.json > /tmp/prompt085-manifests.sha256     && npm ci --legacy-peer-deps --no-audit --no-fund     && sha256sum -c /tmp/prompt085-manifests.sha256     && node -e "for (const name of ['@napi-rs/nice-linux-' + process.arch + '-musl', '@parcel/watcher-linux-' + process.arch + '-musl', '@esbuild/linux-' + process.arch]) console.log('Installed Linux optional dependency:', name, require(name + '/package.json').version)"     && rm /tmp/prompt085-manifests.sha256
+#7 CACHED
+
+#8 [2/5] WORKDIR /app
+#8 CACHED
+
+#9 [5/5] COPY server ./server
+#9 CACHED
+
+#10 exporting to image
+#10 exporting layers 0.0s done
+#10 exporting manifest sha256:f58c7a2a4698530796e4e3856f95644e2c0d847dc78915646f1a8a024f75ba58 0.0s done
+#10 exporting config sha256:1a398fcc6393520aa708bbee1b12e7175c6a561cf3cb2af33a9ac37d72e11301 0.0s done
+#10 exporting attestation manifest sha256:82d59ac94d5a5d9f2c3a8f478cfac7887f6249cfa80cb2a6e207a4dd49e58ba2
+#10 exporting attestation manifest sha256:82d59ac94d5a5d9f2c3a8f478cfac7887f6249cfa80cb2a6e207a4dd49e58ba2 0.0s done
+#10 exporting manifest list sha256:0986753a3c75a6b655b9304977952dbf4c9bd04c116fae5709b0b84525ebc425 0.0s done
+#10 naming to docker.io/library/restaurant-prompt085-runtime:local done
+#10 unpacking to docker.io/library/restaurant-prompt085-runtime:local
+#10 unpacking to docker.io/library/restaurant-prompt085-runtime:local 27.8s done
+#10 DONE 28.1s
+
+#11 resolving provenance for metadata file
+#11 DONE 0.1s
+ Image restaurant-prompt085-runtime:local Built 
+ Network restaurant_prompt085_internal Creating 
+ Volume restaurant_prompt085_claim_fencing_data Creating 
+ Volume restaurant_prompt085_claim_fencing_data Creating 
+ Network restaurant_prompt085_internal Creating 
+ Volume restaurant_prompt085_claim_fencing_data Created 
+ Volume restaurant_prompt085_claim_fencing_data Created 
+ Network restaurant_prompt085_internal Created 
+ Network restaurant_prompt085_internal Created 
+ Container restaurant_prompt085_postgres Creating 
+ Container restaurant_prompt085_postgres Created 
+c87abecbedbe633570b9809742576146fef3e1c60cc10d9ff1c04df1db86815e
+Verified PostgreSQL container=c87abecbedbe633570b9809742576146fef3e1c60cc10d9ff1c04df1db86815e; database=restaurant_prompt085_claim_fencing; user=prompt085_runtime; address=172.18.0.2:5432; system-id=7703827584984100903; internal=true; published-ports=none
+ Container restaurant_prompt085_runner Creating 
+ Container restaurant_prompt085_runner Created 
+24bfaa5f9c213234c401425ed4327cb2d04c21f393d4fb3379ec63b3e8a562dc
+Verified runner image, project/purpose/service labels, internal-only network and no source/host/Docker-socket mounts.
+Verified disposable PostgreSQL identity: {"database_name":"restaurant_prompt085_claim_fencing","database_user":"prompt085_runtime","system_identifier":"7703827584984100903","server_address":"172.18.0.2","server_port":5432,"server_version":180006}
+Initial public tables: []
+Initial migration status: [{"name":"001-create-tenancy","applied":false},{"name":"002-create-access","applied":false},{"name":"003-create-authentication","applied":false},{"name":"004-create-audit-logs","applied":false},{"name":"005-create-restaurant-admin","applied":false},{"name":"006-create-catalog","applied":false},{"name":"007-create-orders","applied":false},{"name":"008-create-online-ordering","applied":false},{"name":"009-create-inventory","applied":false},{"name":"010-create-procurement","applied":false},{"name":"011-create-payments","applied":false},{"name":"012-create-customers","applied":false},{"name":"013-create-loyalty","applied":false},{"name":"014-create-reporting","applied":false},{"name":"015-create-notifications","applied":false},{"name":"016-create-workforce","applied":false},{"name":"017-create-workforce-leave","applied":false},{"name":"018-create-workforce-performance","applied":false},{"name":"019-harden-workforce-performance-concurrency","applied":false},{"name":"020-create-expenses-cash","applied":false},{"name":"021-seed-expense-capability-fix","applied":false},{"name":"022-create-feedback","applied":false},{"name":"023-create-crm-engagement","applied":false},{"name":"024-create-stored-value","applied":false},{"name":"025-add-wallet-order-tender","applied":false},{"name":"026-add-gift-card-order-tender","applied":false},{"name":"027-create-integration-permissions","applied":false},{"name":"028-create-kitchen","applied":false},{"name":"029-create-inventory-reorder-config","applied":false},{"name":"030-create-inventory-recipes","applied":false},{"name":"031-create-inventory-consumptions","applied":false},{"name":"032-create-inventory-consumption-reversals","applied":false},{"name":"033-add-completed-order-void","applied":false},{"name":"034-create-aggregator-foundation","applied":false},{"name":"035-enforce-null-outlet-order-idempotency","applied":false},{"name":"036-fence-aggregator-event-claims","applied":false}]
+Applied migration status: [{"name":"001-create-tenancy","applied":true},{"name":"002-create-access","applied":true},{"name":"003-create-authentication","applied":true},{"name":"004-create-audit-logs","applied":true},{"name":"005-create-restaurant-admin","applied":true},{"name":"006-create-catalog","applied":true},{"name":"007-create-orders","applied":true},{"name":"008-create-online-ordering","applied":true},{"name":"009-create-inventory","applied":true},{"name":"010-create-procurement","applied":true},{"name":"011-create-payments","applied":true},{"name":"012-create-customers","applied":true},{"name":"013-create-loyalty","applied":true},{"name":"014-create-reporting","applied":true},{"name":"015-create-notifications","applied":true},{"name":"016-create-workforce","applied":true},{"name":"017-create-workforce-leave","applied":true},{"name":"018-create-workforce-performance","applied":true},{"name":"019-harden-workforce-performance-concurrency","applied":true},{"name":"020-create-expenses-cash","applied":true},{"name":"021-seed-expense-capability-fix","applied":true},{"name":"022-create-feedback","applied":true},{"name":"023-create-crm-engagement","applied":true},{"name":"024-create-stored-value","applied":true},{"name":"025-add-wallet-order-tender","applied":true},{"name":"026-add-gift-card-order-tender","applied":true},{"name":"027-create-integration-permissions","applied":true},{"name":"028-create-kitchen","applied":true},{"name":"029-create-inventory-reorder-config","applied":true},{"name":"030-create-inventory-recipes","applied":true},{"name":"031-create-inventory-consumptions","applied":true},{"name":"032-create-inventory-consumption-reversals","applied":true},{"name":"033-add-completed-order-void","applied":true},{"name":"034-create-aggregator-foundation","applied":true},{"name":"035-enforce-null-outlet-order-idempotency","applied":true},{"name":"036-fence-aggregator-event-claims","applied":true}]
+Running isolated PostgreSQL suite: server/tests/integration/auth-context.postgres.runtime.test.ts
+PASS server/tests/integration/auth-context.postgres.runtime.test.ts (52.836 s)
+  051-R PostgreSQL auth, capability, and tenant acceptance
+    ✓ authenticates all active users and returns only their assigned contexts and effective grants (914 ms)
+    ✓ persists authorized restaurant and outlet administration while enforcing parent tenant scopes (1010 ms)
+    ✓ keeps restaurant-scoped Customer access available with an outlet selected without granting it to outlet-only users (370 ms)
+    ✓ rejects inactive login and unauthenticated, invalid, expired, and manipulated capability requests (65 ms)
+    ✓ denies forged organization, workspace, and restaurant headers and does not widen outlet access (213 ms)
+    ✓ denies cross-tenant, cross-restaurant, and cross-outlet mutations and proves authorized mutation controls (1687 ms)
+    ✓ removes and reassigns a user role while matching independently derived complete capability sets (1319 ms)
+    ✓ revokes effective capability through the access API and enforces denial on the protected API (244 ms)
+    ✓ revokes logout sessions, rejects stale refresh tokens, and preserves fixture tenant relationships (253 ms)
+System.Management.Automation.RemoteException
+Test Suites: 1 passed, 1 total
+Tests:       9 passed, 9 total
+Snapshots:   0 total
+Time:        53.55 s
+Ran all test suites within paths "server/tests/integration/auth-context.postgres.runtime.test.ts".
+Prompt 085 PostgreSQL runner completed successfully.
+24bfaa5f9c213234c401425ed4327cb2d04c21f393d4fb3379ec63b3e8a562dc
+c87abecbedbe633570b9809742576146fef3e1c60cc10d9ff1c04df1db86815e
+26a0079ab81e4cc939088ac2deedf6f8d443cb5aae7e48dc1957b80bb871f7dd
+restaurant_prompt085_claim_fencing_data
+Untagged: restaurant-prompt085-runtime:local
+Deleted: sha256:0986753a3c75a6b655b9304977952dbf4c9bd04c116fae5709b0b84525ebc425
+Verified task containers, volume, network and runner image absent after cleanup.

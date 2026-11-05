@@ -1,0 +1,364 @@
+> restaurant-prompt100-browser-tests@1.0.0 test
+> playwright test --config=playwright.config.cjs
+
+Prompt 100 synthetic fixture setup passed; verified PostgreSQL identity and 36 migrations; credentials withheld.
+
+Running 12 tests using 1 worker
+
+  ✓   1 tests/restaurant-outlet.acceptance.spec.cjs:123:1 › 01 authorized administrator logs in and opens restaurant administration (3.9s)
+  ✘   2 tests/restaurant-outlet.acceptance.spec.cjs:132:1 › 02 restaurant and outlet lists contain API-backed tenant records (13.4s)
+  ✘   3 tests/restaurant-outlet.acceptance.spec.cjs:154:1 › 03 restaurant and outlet detail forms show persisted API values (13.6s)
+  ✘   4 tests/restaurant-outlet.acceptance.spec.cjs:166:1 › 04 creation of restaurant and outlet survives navigation and reload (17.0s)
+  ✘   5 tests/restaurant-outlet.acceptance.spec.cjs:203:1 › 05 restaurant and outlet updates persist after navigation and reload (5.3s)
+  ✘   6 tests/restaurant-outlet.acceptance.spec.cjs:240:1 › 06 restaurant and outlet pagination show correct page contents and totals (12.9s)
+  ✘   7 tests/restaurant-outlet.acceptance.spec.cjs:263:1 › 07 empty successful API response shows the authorized empty state (13.0s)
+  ✘   8 tests/restaurant-outlet.acceptance.spec.cjs:276:1 › 08 API failure shows an error without a misleading empty state (12.6s)
+  ✘   9 tests/restaurant-outlet.acceptance.spec.cjs:294:1 › 09 invalid restaurant and outlet input is visibly rejected (13.1s)
+  ✘  10 tests/restaurant-outlet.acceptance.spec.cjs:319:1 › 10 restricted outlet-scoped user is denied outlet creation (10.9s)
+  ✘  11 tests/restaurant-outlet.acceptance.spec.cjs:341:1 › 11 permitted context switching stays scoped and foreign tenant access is denied (12.2s)
+  ✘  12 tests/restaurant-outlet.acceptance.spec.cjs:380:1 › 12 created records retain parent relationships and required create/update audit events (314ms)
+
+
+  1) tests/restaurant-outlet.acceptance.spec.cjs:132:1 › 02 restaurant and outlet lists contain API-backed tenant records 
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveURL[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Expected pattern: [32m/\/outlets$/[39m
+    Received string:  [31m"http://prompt100-frontend:8080/context-error"[39m
+    Timeout: 10000ms
+
+    Call log:
+    [2m  - Expect "toHaveURL" with timeout 10000ms[22m
+    [2m    3 × unexpected value "http://prompt100-frontend:8080/restaurant"[22m
+    [2m    11 × unexpected value "http://prompt100-frontend:8080/context-error"[22m
+
+
+      26 |   await page.getByRole('navigation', { name: 'Main navigation' })
+      27 |     .getByRole('link', { name: kind === 'restaurant' ? 'Restaurants' : 'Outlets', exact: true }).click();
+    > 28 |   await expect(page).toHaveURL(new RegExp(`/${kind}$`));
+         |                      ^
+      29 |   await expect(page.locator('#admin-record-form')).toHaveCount(0);
+      30 |   await expect(page.locator('.admin-page table, .admin-page .empty-state, .admin-page [role="alert"]').first()).toBeVisible();
+      31 |   await expect(page.locator('.loading-panel')).toHaveCount(0);
+        at openList (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:28:22)
+        at navigate (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:36:3)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:148:3
+
+    Error: page.waitForResponse: Test ended.
+
+      142 |
+      143 |   await selectRestaurant(page, fixture.restaurantA.id);
+    > 144 |   const outletResponse = page.waitForResponse((response) =>
+          |                               ^
+      145 |     response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/v1/outlets' &&
+      146 |     response.status() === 200,
+      147 |   );
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:144:31
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-6ef2b-n-API-backed-tenant-records/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-6ef2b-n-API-backed-tenant-records/error-context.md
+
+  2) tests/restaurant-outlet.acceptance.spec.cjs:154:1 › 03 restaurant and outlet detail forms show persisted API values 
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveURL[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Expected pattern: [32m/\/outlets$/[39m
+    Received string:  [31m"http://prompt100-frontend:8080/context-error"[39m
+    Timeout: 10000ms
+
+    Call log:
+    [2m  - Expect "toHaveURL" with timeout 10000ms[22m
+    [2m    3 × unexpected value "http://prompt100-frontend:8080/restaurant/3ec8b3de-4aac-444b-a835-6a14a383fb29"[22m
+    [2m    11 × unexpected value "http://prompt100-frontend:8080/context-error"[22m
+
+
+      26 |   await page.getByRole('navigation', { name: 'Main navigation' })
+      27 |     .getByRole('link', { name: kind === 'restaurant' ? 'Restaurants' : 'Outlets', exact: true }).click();
+    > 28 |   await expect(page).toHaveURL(new RegExp(`/${kind}$`));
+         |                      ^
+      29 |   await expect(page.locator('#admin-record-form')).toHaveCount(0);
+      30 |   await expect(page.locator('.admin-page table, .admin-page .empty-state, .admin-page [role="alert"]').first()).toBeVisible();
+      31 |   await expect(page.locator('.loading-panel')).toHaveCount(0);
+        at openList (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:28:22)
+        at navigate (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:36:3)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:161:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-6db48-s-show-persisted-API-values/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-6db48-s-show-persisted-API-values/error-context.md
+
+  3) tests/restaurant-outlet.acceptance.spec.cjs:166:1 › 04 creation of restaurant and outlet survives navigation and reload 
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveURL[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Expected pattern: [32m/\/outlets$/[39m
+    Received string:  [31m"http://prompt100-frontend:8080/context-error"[39m
+    Timeout: 10000ms
+
+    Call log:
+    [2m  - Expect "toHaveURL" with timeout 10000ms[22m
+    [2m    3 × unexpected value "http://prompt100-frontend:8080/restaurant/ac4a5b1a-6c58-4627-ac9d-58bd54032aaa"[22m
+    [2m    11 × unexpected value "http://prompt100-frontend:8080/context-error"[22m
+
+
+      26 |   await page.getByRole('navigation', { name: 'Main navigation' })
+      27 |     .getByRole('link', { name: kind === 'restaurant' ? 'Restaurants' : 'Outlets', exact: true }).click();
+    > 28 |   await expect(page).toHaveURL(new RegExp(`/${kind}$`));
+         |                      ^
+      29 |   await expect(page.locator('#admin-record-form')).toHaveCount(0);
+      30 |   await expect(page.locator('.admin-page table, .admin-page .empty-state, .admin-page [role="alert"]').first()).toBeVisible();
+      31 |   await expect(page.locator('.loading-panel')).toHaveCount(0);
+        at openList (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:28:22)
+        at navigate (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:36:3)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:187:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-d37d2-vives-navigation-and-reload/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-d37d2-vives-navigation-and-reload/error-context.md
+
+  4) tests/restaurant-outlet.acceptance.spec.cjs:203:1 › 05 restaurant and outlet updates persist after navigation and reload 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m1[39m
+    Received: [31m0[39m
+
+      221 |
+      222 |   const outlet = await dbQuery('SELECT id FROM outlets WHERE code = $1', [fixture.createdOutletCode]);
+    > 223 |   expect(outlet.rowCount).toBe(1);
+          |                           ^
+      224 |   const outletId = outlet.rows[0].id;
+      225 |   await selectWorkspace(page, fixture.workspaceA.id);
+      226 |   await selectRestaurant(page, restaurantId);
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:223:27
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-e7321-after-navigation-and-reload/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-e7321-after-navigation-and-reload/error-context.md
+
+  5) tests/restaurant-outlet.acceptance.spec.cjs:240:1 › 06 restaurant and outlet pagination show correct page contents and totals 
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveURL[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Expected pattern: [32m/\/outlets$/[39m
+    Received string:  [31m"http://prompt100-frontend:8080/context-error"[39m
+    Timeout: 10000ms
+
+    Call log:
+    [2m  - Expect "toHaveURL" with timeout 10000ms[22m
+    [2m    3 × unexpected value "http://prompt100-frontend:8080/restaurant"[22m
+    [2m    11 × unexpected value "http://prompt100-frontend:8080/context-error"[22m
+
+
+      26 |   await page.getByRole('navigation', { name: 'Main navigation' })
+      27 |     .getByRole('link', { name: kind === 'restaurant' ? 'Restaurants' : 'Outlets', exact: true }).click();
+    > 28 |   await expect(page).toHaveURL(new RegExp(`/${kind}$`));
+         |                      ^
+      29 |   await expect(page.locator('#admin-record-form')).toHaveCount(0);
+      30 |   await expect(page.locator('.admin-page table, .admin-page .empty-state, .admin-page [role="alert"]').first()).toBeVisible();
+      31 |   await expect(page.locator('.loading-panel')).toHaveCount(0);
+        at openList (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:28:22)
+        at navigate (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:36:3)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:252:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-3c83a-ct-page-contents-and-totals/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-3c83a-ct-page-contents-and-totals/error-context.md
+
+  6) tests/restaurant-outlet.acceptance.spec.cjs:263:1 › 07 empty successful API response shows the authorized empty state 
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveURL[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Expected pattern: [32m/\/outlets$/[39m
+    Received string:  [31m"http://prompt100-frontend:8080/context-error"[39m
+    Timeout: 10000ms
+
+    Call log:
+    [2m  - Expect "toHaveURL" with timeout 10000ms[22m
+    [2m    3 × unexpected value "http://prompt100-frontend:8080/restaurant"[22m
+    [2m    11 × unexpected value "http://prompt100-frontend:8080/context-error"[22m
+
+
+      26 |   await page.getByRole('navigation', { name: 'Main navigation' })
+      27 |     .getByRole('link', { name: kind === 'restaurant' ? 'Restaurants' : 'Outlets', exact: true }).click();
+    > 28 |   await expect(page).toHaveURL(new RegExp(`/${kind}$`));
+         |                      ^
+      29 |   await expect(page.locator('#admin-record-form')).toHaveCount(0);
+      30 |   await expect(page.locator('.admin-page table, .admin-page .empty-state, .admin-page [role="alert"]').first()).toBeVisible();
+      31 |   await expect(page.locator('.loading-panel')).toHaveCount(0);
+        at openList (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:28:22)
+        at navigate (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:36:3)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:271:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-62e9c--the-authorized-empty-state/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-62e9c--the-authorized-empty-state/error-context.md
+
+  7) tests/restaurant-outlet.acceptance.spec.cjs:276:1 › 08 API failure shows an error without a misleading empty state 
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveURL[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Expected pattern: [32m/\/outlets$/[39m
+    Received string:  [31m"http://prompt100-frontend:8080/context-error"[39m
+    Timeout: 10000ms
+
+    Call log:
+    [2m  - Expect "toHaveURL" with timeout 10000ms[22m
+    [2m    3 × unexpected value "http://prompt100-frontend:8080/restaurant"[22m
+    [2m    11 × unexpected value "http://prompt100-frontend:8080/context-error"[22m
+
+
+      26 |   await page.getByRole('navigation', { name: 'Main navigation' })
+      27 |     .getByRole('link', { name: kind === 'restaurant' ? 'Restaurants' : 'Outlets', exact: true }).click();
+    > 28 |   await expect(page).toHaveURL(new RegExp(`/${kind}$`));
+         |                      ^
+      29 |   await expect(page.locator('#admin-record-form')).toHaveCount(0);
+      30 |   await expect(page.locator('.admin-page table, .admin-page .empty-state, .admin-page [role="alert"]').first()).toBeVisible();
+      31 |   await expect(page.locator('.loading-panel')).toHaveCount(0);
+        at openList (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:28:22)
+        at navigate (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:36:3)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:289:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-dd968-ut-a-misleading-empty-state/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-dd968-ut-a-misleading-empty-state/error-context.md
+
+  8) tests/restaurant-outlet.acceptance.spec.cjs:294:1 › 09 invalid restaurant and outlet input is visibly rejected 
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveURL[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Expected pattern: [32m/\/outlets$/[39m
+    Received string:  [31m"http://prompt100-frontend:8080/context-error"[39m
+    Timeout: 10000ms
+
+    Call log:
+    [2m  - Expect "toHaveURL" with timeout 10000ms[22m
+    [2m    3 × unexpected value "http://prompt100-frontend:8080/restaurant/new"[22m
+    [2m    11 × unexpected value "http://prompt100-frontend:8080/context-error"[22m
+
+
+      26 |   await page.getByRole('navigation', { name: 'Main navigation' })
+      27 |     .getByRole('link', { name: kind === 'restaurant' ? 'Restaurants' : 'Outlets', exact: true }).click();
+    > 28 |   await expect(page).toHaveURL(new RegExp(`/${kind}$`));
+         |                      ^
+      29 |   await expect(page.locator('#admin-record-form')).toHaveCount(0);
+      30 |   await expect(page.locator('.admin-page table, .admin-page .empty-state, .admin-page [role="alert"]').first()).toBeVisible();
+      31 |   await expect(page.locator('.loading-panel')).toHaveCount(0);
+        at openList (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:28:22)
+        at navigate (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:36:3)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:307:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-c0aee-t-input-is-visibly-rejected/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-c0aee-t-input-is-visibly-rejected/error-context.md
+
+  9) tests/restaurant-outlet.acceptance.spec.cjs:319:1 › 10 restricted outlet-scoped user is denied outlet creation 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoHaveValue[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByLabel('Outlet', { exact: true })
+    Expected: [32m"9c481f22-6a62-4169-aef8-dab9cd9284f5"[39m
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toHaveValue" with timeout 10000ms[22m
+    [2m  - waiting for getByLabel('Outlet', { exact: true })[22m
+
+
+      319 | test('10 restricted outlet-scoped user is denied outlet creation', async ({ page }) => {
+      320 |   const token = await login(page, fixture.restrictedA);
+    > 321 |   await expect(page.getByLabel('Outlet', { exact: true })).toHaveValue(fixture.outletA1.id);
+          |                                                            ^
+      322 |   await page.goto('/outlets/new');
+      323 |   await expect(page.getByRole('heading', { name: 'Permission required' })).toBeVisible();
+      324 |   const status = await page.evaluate(async ({ accessToken, restaurantId }) => {
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:321:60
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-f1c4e-r-is-denied-outlet-creation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-f1c4e-r-is-denied-outlet-creation/error-context.md
+
+  10) tests/restaurant-outlet.acceptance.spec.cjs:341:1 › 11 permitted context switching stays scoped and foreign tenant access is denied 
+
+    Error: [2mexpect([22m[31mpage[39m[2m).[22mtoHaveURL[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Expected pattern: [32m/\/outlets$/[39m
+    Received string:  [31m"http://prompt100-frontend:8080/context-error"[39m
+    Timeout: 10000ms
+
+    Call log:
+    [2m  - Expect "toHaveURL" with timeout 10000ms[22m
+    [2m    3 × unexpected value "http://prompt100-frontend:8080/context"[22m
+    [2m    11 × unexpected value "http://prompt100-frontend:8080/context-error"[22m
+
+
+      26 |   await page.getByRole('navigation', { name: 'Main navigation' })
+      27 |     .getByRole('link', { name: kind === 'restaurant' ? 'Restaurants' : 'Outlets', exact: true }).click();
+    > 28 |   await expect(page).toHaveURL(new RegExp(`/${kind}$`));
+         |                      ^
+      29 |   await expect(page.locator('#admin-record-form')).toHaveCount(0);
+      30 |   await expect(page.locator('.admin-page table, .admin-page .empty-state, .admin-page [role="alert"]').first()).toBeVisible();
+      31 |   await expect(page.locator('.loading-panel')).toHaveCount(0);
+        at openList (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:28:22)
+        at navigate (/app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:36:3)
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:345:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-4ff3d-ign-tenant-access-is-denied/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-4ff3d-ign-tenant-access-is-denied/error-context.md
+
+  11) tests/restaurant-outlet.acceptance.spec.cjs:380:1 › 12 created records retain parent relationships and required create/update audit events 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m1[39m
+    Received: [31m0[39m
+
+      382 |   const outlet = await dbQuery('SELECT id, restaurant_id, name FROM outlets WHERE code = $1', [fixture.createdOutletCode]);
+      383 |   expect(restaurant.rowCount).toBe(1);
+    > 384 |   expect(outlet.rowCount).toBe(1);
+          |                           ^
+      385 |   const restaurantId = restaurant.rows[0].id;
+      386 |   const outletId = outlet.rows[0].id;
+      387 |   expect(restaurant.rows[0].workspace_id).toBe(fixture.workspaceA.id);
+        at /app/e2e/tests/restaurant-outlet.acceptance.spec.cjs:384:27
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../tmp/prompt100-evidence/failures/restaurant-outlet.acceptan-a4849--create-update-audit-events/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11 failed
+    tests/restaurant-outlet.acceptance.spec.cjs:132:1 › 02 restaurant and outlet lists contain API-backed tenant records 
+    tests/restaurant-outlet.acceptance.spec.cjs:154:1 › 03 restaurant and outlet detail forms show persisted API values 
+    tests/restaurant-outlet.acceptance.spec.cjs:166:1 › 04 creation of restaurant and outlet survives navigation and reload 
+    tests/restaurant-outlet.acceptance.spec.cjs:203:1 › 05 restaurant and outlet updates persist after navigation and reload 
+    tests/restaurant-outlet.acceptance.spec.cjs:240:1 › 06 restaurant and outlet pagination show correct page contents and totals 
+    tests/restaurant-outlet.acceptance.spec.cjs:263:1 › 07 empty successful API response shows the authorized empty state 
+    tests/restaurant-outlet.acceptance.spec.cjs:276:1 › 08 API failure shows an error without a misleading empty state 
+    tests/restaurant-outlet.acceptance.spec.cjs:294:1 › 09 invalid restaurant and outlet input is visibly rejected 
+    tests/restaurant-outlet.acceptance.spec.cjs:319:1 › 10 restricted outlet-scoped user is denied outlet creation 
+    tests/restaurant-outlet.acceptance.spec.cjs:341:1 › 11 permitted context switching stays scoped and foreign tenant access is denied 
+    tests/restaurant-outlet.acceptance.spec.cjs:380:1 › 12 created records retain parent relationships and required create/update audit events 
+  1 passed (2.5m)

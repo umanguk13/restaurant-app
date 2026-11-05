@@ -1,0 +1,21 @@
+> restaurant-prompt100-browser-tests@1.0.0 test
+> playwright test --config=playwright.config.cjs
+
+Prompt 100 synthetic fixture setup passed; verified PostgreSQL identity and 36 migrations; credentials withheld.
+
+Running 12 tests using 1 worker
+
+  ✓   1 tests/restaurant-outlet.acceptance.spec.cjs:137:1 › 01 authorized administrator logs in and opens restaurant administration (3.5s)
+  ✓   2 tests/restaurant-outlet.acceptance.spec.cjs:146:1 › 02 restaurant and outlet lists contain API-backed tenant records (3.4s)
+  ✓   3 tests/restaurant-outlet.acceptance.spec.cjs:168:1 › 03 restaurant and outlet detail forms show persisted API values (3.9s)
+  ✓   4 tests/restaurant-outlet.acceptance.spec.cjs:180:1 › 04 creation of restaurant and outlet survives navigation and reload (11.3s)
+  ✓   5 tests/restaurant-outlet.acceptance.spec.cjs:217:1 › 05 restaurant and outlet updates persist after navigation and reload (9.3s)
+  ✓   6 tests/restaurant-outlet.acceptance.spec.cjs:254:1 › 06 restaurant and outlet pagination show correct page contents and totals (3.5s)
+  ✓   7 tests/restaurant-outlet.acceptance.spec.cjs:277:1 › 07 empty successful API response shows the authorized empty state (3.5s)
+  ✓   8 tests/restaurant-outlet.acceptance.spec.cjs:290:1 › 08 API failure shows an error without a misleading empty state (2.5s)
+  ✓   9 tests/restaurant-outlet.acceptance.spec.cjs:308:1 › 09 invalid restaurant and outlet input is visibly rejected (3.4s)
+  ✓  10 tests/restaurant-outlet.acceptance.spec.cjs:333:1 › 10 restricted outlet-scoped user is denied outlet creation (2.0s)
+  ✓  11 tests/restaurant-outlet.acceptance.spec.cjs:357:1 › 11 permitted context switching stays scoped and foreign tenant access is denied (5.9s)
+  ✓  12 tests/restaurant-outlet.acceptance.spec.cjs:455:1 › 12 created records retain parent relationships and required create/update audit events (2.4s)
+
+  12 passed (58.5s)
