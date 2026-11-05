@@ -1,0 +1,1 @@
+export { createCatalogRouter } from './presentation/routes';

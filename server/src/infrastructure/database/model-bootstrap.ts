@@ -1,0 +1,44 @@
+import { Sequelize } from 'sequelize';
+import { initTenancyModels } from '../../modules/tenancy/infrastructure/models';
+import { initAccessModels } from '../../modules/access/infrastructure/models';
+import { initAuthModels } from '../../modules/auth/infrastructure/models';
+import { initAuditModels } from '../../modules/audit/infrastructure/models';
+import { initRestaurantAdminModels } from '../../modules/restaurant-admin/infrastructure/models';
+import { initCatalogModels } from '../../modules/catalog/infrastructure/models';
+import { initOrdersModels } from '../../modules/orders/infrastructure/models';
+import { initInventoryModels } from '../../modules/inventory/infrastructure/models';
+import { initRecipeModels } from '../../modules/inventory/infrastructure/recipe-models';
+import { initProcurementModels } from '../../modules/procurement/infrastructure/models';
+import { initKitchenModels } from '../../modules/kitchen/infrastructure/models';
+import { initPaymentModels } from '../../modules/payments/infrastructure/models';
+import { initOnlineOrderingModels } from '../../modules/online-ordering/infrastructure/models';
+import { initCustomerModels } from '../../modules/customers/infrastructure/models';
+import { initLoyaltyModels } from '../../modules/loyalty/infrastructure/models';
+import { initReportingModels } from '../../modules/reporting/infrastructure/models';
+import { initNotificationsModels } from '../../modules/notifications/infrastructure/models';
+import { initWorkforceModels } from '../../modules/workforce/infrastructure/models';
+import { initWorkforceLeaveModels } from '../../modules/workforce/infrastructure/leave-models';
+import { initSettingsModels } from '../../modules/settings/infrastructure/models';
+
+export function initApplicationModels(sequelize: Sequelize): void {
+  initTenancyModels(sequelize);
+  initAccessModels(sequelize);
+  initAuthModels(sequelize);
+  initAuditModels(sequelize);
+  initRestaurantAdminModels(sequelize);
+  initCatalogModels(sequelize);
+  initOrdersModels(sequelize);
+  initInventoryModels(sequelize);
+  initRecipeModels(sequelize);
+  initProcurementModels(sequelize);
+  initKitchenModels(sequelize);
+  initPaymentModels(sequelize);
+  initOnlineOrderingModels(sequelize);
+  initCustomerModels(sequelize);
+  initLoyaltyModels(sequelize);
+  initReportingModels(sequelize);
+  initNotificationsModels(sequelize);
+  initWorkforceModels(sequelize);
+  initWorkforceLeaveModels(sequelize);
+  initSettingsModels(sequelize);
+}
