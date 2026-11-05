@@ -1,0 +1,292 @@
+:host {
+  display: block;
+}
+
+.workforce-page {
+  display: grid;
+  gap: 20px;
+  color: var(--color-text-primary);
+}
+
+.page-header,
+.section-header,
+.toolbar,
+.form-actions,
+.pagination,
+.pagination-controls,
+.header-actions,
+.row-actions,
+.assignment-form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.page-header,
+.section-header {
+  align-items: flex-start;
+}
+
+.page-header h1,
+.section-header h2,
+.section-header h3 {
+  margin: 0;
+}
+
+.page-header h1 {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+}
+
+.subtitle,
+.muted,
+.eyebrow,
+.state-message {
+  color: var(--color-text-secondary);
+}
+
+.subtitle {
+  margin: 6px 0 0;
+}
+
+.eyebrow {
+  margin: 0 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.panel {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.toolbar {
+  align-items: flex-end;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.toolbar label,
+.form-grid label,
+.assignment-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.search-field {
+  flex: 1;
+  min-width: 240px;
+  max-width: 560px;
+}
+
+.toolbar select,
+.toolbar input,
+.form-grid input,
+.form-grid select,
+.form-grid textarea,
+.assignment-form input,
+.assignment-form select {
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.form-grid textarea {
+  resize: vertical;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+th {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.empty-state {
+  padding: 24px;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.pagination {
+  padding-top: 8px;
+  color: var(--color-text-secondary);
+}
+
+.pagination-controls {
+  justify-content: flex-end;
+}
+
+.button {
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.button-primary {
+  color: white;
+  background: var(--color-primary);
+}
+
+.button-secondary {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+
+.button-small {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.text-link {
+  padding: 0;
+  border: 0;
+  color: var(--color-primary);
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+
+.status-pill {
+  display: inline-flex;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: #166534;
+  background: #dcfce7;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-pill.inactive {
+  color: #854d0e;
+  background: #fef3c7;
+}
+
+.form-grid,
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.form-grid small {
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.detail-grid {
+  margin: 0;
+}
+
+.detail-grid div {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--color-background, #f8fafc);
+}
+
+.detail-grid dt {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.detail-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.assignment-section {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.assignment-form {
+  align-items: flex-end;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.notice {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 8px;
+}
+
+.notice-error {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.state-message {
+  margin: 0;
+  padding: 16px 0;
+}
+
+@media (max-width: 720px) {
+  .page-header,
+  .section-header {
+    flex-direction: column;
+  }
+
+  .form-grid,
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pagination-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

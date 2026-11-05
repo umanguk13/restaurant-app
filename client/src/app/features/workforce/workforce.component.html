@@ -1,0 +1,243 @@
+<main class="workforce-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">People operations</p>
+      <h1>{{ title() }}</h1>
+      <p class="subtitle">
+        {{ tenant.context().restaurantId ? 'Staff records for the selected restaurant.' : 'Select an authorized restaurant to view staff.' }}
+        <span *ngIf="tenant.context().outletId"> Outlet scope: {{ outletName(tenant.context().outletId) }}.</span>
+        <span *ngIf="tenant.context().restaurantId && !tenant.context().outletId"> Restaurant-wide scope.</span>
+      </p>
+    </div>
+    <div class="header-actions">
+      <button *ngIf="mode() === 'list' && canCreate()" class="button button-primary" type="button" (click)="openCreate()">Add staff</button>
+      <button *ngIf="mode() !== 'list'" class="button button-secondary" type="button" (click)="back()">Back to staff</button>
+    </div>
+  </header>
+
+  <p *ngIf="pageError()" class="notice notice-error" role="alert">{{ pageError() }}</p>
+
+  <section *ngIf="mode() === 'list'" class="panel">
+    <div class="toolbar">
+      <label class="search-field">
+        <span>Search staff</span>
+        <input type="search" [value]="searchTerm()" (input)="onSearchChange($any($event.target).value)" placeholder="Name, employee number, email, or phone" />
+      </label>
+      <label>
+        <span>Employment status</span>
+        <select [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)">
+          <option value="">All statuses</option>
+          <option *ngFor="let value of ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'TERMINATED']" [value]="value">{{ value }}</option>
+        </select>
+      </label>
+      <label>
+        <span>Employment type</span>
+        <select [value]="typeFilter()" (change)="onTypeChange($any($event.target).value)">
+          <option value="">All types</option>
+          <option *ngFor="let value of ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERN', 'CASUAL']" [value]="value">{{ value.replace('_', ' ') }}</option>
+        </select>
+      </label>
+      <label>
+        <span>Department</span>
+        <select [value]="departmentFilter()" (change)="onDepartmentChange($any($event.target).value)">
+          <option value="">All departments</option>
+          <option *ngFor="let item of departments()" [value]="item.id">{{ item.name }}</option>
+        </select>
+      </label>
+      <label>
+        <span>Job title</span>
+        <select [value]="jobTitleFilter()" (change)="onJobTitleChange($any($event.target).value)">
+          <option value="">All job titles</option>
+          <option *ngFor="let item of jobTitles()" [value]="item.id">{{ item.name }}</option>
+        </select>
+      </label>
+    </div>
+
+    <p *ngIf="listState() === 'loading'" class="state-message" role="status">Loading staff…</p>
+    <p *ngIf="listState() === 'forbidden'" class="state-message" role="alert">You do not have permission to read staff in this restaurant.</p>
+    <p *ngIf="listState() === 'error'" class="state-message" role="alert">{{ pageError() || 'Staff could not be loaded.' }}</p>
+    <div *ngIf="listState() === 'ready'" class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Staff member</th><th>Employee number</th><th>Primary outlet</th><th>Department</th><th>Job title</th><th>Employment</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let member of staff()">
+            <td><button class="text-link" type="button" (click)="openDetail(member)">{{ staffName(member) }}</button></td>
+            <td>{{ member.employeeNumber }}</td>
+            <td>{{ outletName(member.primaryOutletId) }}</td>
+            <td>{{ catalogName('department', member.departmentId) }}</td>
+            <td>{{ catalogName('job-title', member.jobTitleId) }}</td>
+            <td>{{ member.employmentType.replace('_', ' ') }}</td>
+            <td><span class="status-pill" [class.inactive]="member.employmentStatus !== 'ACTIVE'">{{ member.employmentStatus }}</span></td>
+            <td class="row-actions"><button class="button button-small button-secondary" type="button" (click)="openDetail(member)">View</button></td>
+          </tr>
+          <tr *ngIf="staff().length === 0"><td class="empty-state" colspan="8">No staff members match these filters.</td></tr>
+        </tbody>
+      </table>
+      <footer class="pagination">
+        <span>{{ pagination().total }} staff member{{ pagination().total === 1 ? '' : 's' }}</span>
+        <div class="pagination-controls">
+          <button class="button button-small button-secondary" type="button" [disabled]="pagination().page <= 1 || listState() === 'loading'" (click)="changePage(pagination().page - 1)">Previous</button>
+          <span>Page {{ pagination().page }} of {{ pagination().totalPages }}</span>
+          <button class="button button-small button-secondary" type="button" [disabled]="pagination().page >= pagination().totalPages || listState() === 'loading'" (click)="changePage(pagination().page + 1)">Next</button>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <section *ngIf="mode() === 'create' || mode() === 'edit'" class="panel form-panel">
+    <p *ngIf="profileState() === 'forbidden'" class="state-message" role="alert">You do not have permission to {{ mode() === 'create' ? 'create' : 'update' }} staff in this restaurant.</p>
+    <p *ngIf="profileState() === 'loading'" class="state-message" role="status">Loading staff profile…</p>
+    <form *ngIf="tenant.context().restaurantId && profileState() !== 'forbidden' && (mode() === 'create' || profileState() === 'ready')" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="form-grid">
+        <label *ngIf="mode() === 'create' && userLookupState() === 'loading'">Existing organization user
+          <select disabled><option>Loading authorized users…</option></select>
+        </label>
+        <label *ngIf="mode() === 'create' && userLookupState() === 'ready' && eligibleUsers().length">Existing organization user
+          <select formControlName="userId">
+            <option value="">Select an active user</option>
+            <option *ngFor="let user of eligibleUsers()" [value]="user.id">{{ user.displayName || (user.firstName + ' ' + user.lastName) }} — {{ user.email }}</option>
+          </select>
+          <small>Only active users in the authorized organization are listed.</small>
+          <small *ngIf="form.controls.userId.touched && form.controls.userId.invalid">Select an existing active user.</small>
+        </label>
+        <label *ngIf="mode() === 'create' && (userLookupState() === 'forbidden' || userLookupState() === 'error' || (userLookupState() === 'ready' && !eligibleUsers().length))">Existing active User ID
+          <input formControlName="userId" autocomplete="off" />
+          <small *ngIf="userLookupState() === 'forbidden'">User lookup requires the existing organization users:READ capability. The backend validates the link.</small>
+          <small *ngIf="userLookupState() === 'ready' && !eligibleUsers().length">No active users were returned; enter an existing User ID if available.</small>
+          <small *ngIf="form.controls.userId.touched && form.controls.userId.invalid">Enter a valid User UUID.</small>
+        </label>
+        <label *ngIf="mode() === 'create'">Primary outlet
+          <select formControlName="primaryOutletId">
+            <option value="">Select an authorized outlet</option>
+            <option *ngFor="let outlet of activeOutlets()" [value]="outlet.id">{{ outlet.name }}</option>
+          </select>
+          <small *ngIf="form.controls.primaryOutletId.touched && form.controls.primaryOutletId.invalid">Select the primary outlet.</small>
+        </label>
+        <label>First name
+          <input formControlName="firstName" autocomplete="given-name" />
+          <small *ngIf="form.controls.firstName.touched && form.controls.firstName.invalid">Enter a first name.</small>
+        </label>
+        <label>Last name
+          <input formControlName="lastName" autocomplete="family-name" />
+          <small *ngIf="form.controls.lastName.touched && form.controls.lastName.invalid">Enter a last name.</small>
+        </label>
+        <label>Display name<input formControlName="displayName" autocomplete="name" /></label>
+        <label>Phone<input formControlName="phone" type="tel" autocomplete="tel" /></label>
+        <label>Email
+          <input formControlName="email" type="email" autocomplete="email" />
+          <small *ngIf="form.controls.email.touched && form.controls.email.invalid">Enter a valid email address.</small>
+        </label>
+        <label *ngIf="mode() === 'create'">Joining date
+          <input formControlName="joiningDate" type="date" />
+          <small *ngIf="form.controls.joiningDate.touched && form.controls.joiningDate.invalid">Select a joining date.</small>
+        </label>
+        <label>Employment type
+          <select formControlName="employmentType">
+            <option *ngFor="let value of ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERN', 'CASUAL']" [value]="value">{{ value.replace('_', ' ') }}</option>
+          </select>
+        </label>
+        <label *ngIf="mode() === 'edit'">Employment status
+          <select formControlName="employmentStatus">
+            <option *ngFor="let value of ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'TERMINATED']" [value]="value">{{ value }}</option>
+          </select>
+        </label>
+        <label>Department
+          <select formControlName="departmentId">
+            <option value="">No department</option>
+            <option *ngFor="let item of departments()" [value]="item.id">{{ item.name }}</option>
+          </select>
+        </label>
+        <label>Job title
+          <select formControlName="jobTitleId">
+            <option value="">No job title</option>
+            <option *ngFor="let item of jobTitles()" [value]="item.id">{{ item.name }}</option>
+          </select>
+        </label>
+        <label class="full-width">Notes<textarea formControlName="notes" rows="4"></textarea></label>
+      </div>
+      <p *ngIf="formError()" class="notice notice-error" role="alert">{{ formError() }}</p>
+      <div class="form-actions">
+        <button class="button button-secondary" type="button" (click)="back()" [disabled]="formBusy()">Cancel</button>
+        <button class="button button-primary" type="submit" [disabled]="formBusy() || (mode() === 'create' && !canCreate()) || (mode() === 'edit' && !canUpdate())">{{ formBusy() ? 'Saving…' : mode() === 'create' ? 'Create staff profile' : 'Save changes' }}</button>
+      </div>
+    </form>
+  </section>
+
+  <ng-container *ngIf="mode() === 'detail'">
+    <p *ngIf="profileState() === 'loading'" class="state-message" role="status">Loading staff profile…</p>
+    <p *ngIf="profileState() === 'forbidden'" class="state-message" role="alert">You do not have permission to read this staff profile.</p>
+    <p *ngIf="profileState() === 'not-found'" class="state-message" role="alert">This staff profile is not available in the selected restaurant.</p>
+    <section *ngIf="profileState() === 'ready' && selectedStaff() as member" class="panel">
+      <div class="section-header">
+        <div><p class="eyebrow">{{ member.employeeNumber }}</p><h2>{{ staffName(member) }}</h2></div>
+        <div class="header-actions">
+          <button *ngIf="canUpdate()" class="button button-secondary" type="button" (click)="openEdit(member)">Edit</button>
+          <button *ngIf="canDeactivate() && (member.employmentStatus === 'ACTIVE' || member.employmentStatus === 'INACTIVE')" class="button button-secondary" type="button" (click)="changeStatus()" [disabled]="formBusy()">{{ member.employmentStatus === 'ACTIVE' ? 'Deactivate' : 'Reactivate' }}</button>
+        </div>
+      </div>
+      <dl class="detail-grid">
+        <div><dt>Employment status</dt><dd>{{ member.employmentStatus }}</dd></div>
+        <div><dt>Employment type</dt><dd>{{ member.employmentType.replace('_', ' ') }}</dd></div>
+        <div><dt>Primary outlet</dt><dd>{{ outletName(member.primaryOutletId) }}</dd></div>
+        <div><dt>Department</dt><dd>{{ catalogName('department', member.departmentId) }}</dd></div>
+        <div><dt>Job title</dt><dd>{{ catalogName('job-title', member.jobTitleId) }}</dd></div>
+        <div><dt>Joining date</dt><dd>{{ member.joiningDate | date:'mediumDate' }}</dd></div>
+        <div><dt>Email</dt><dd>{{ member.email || '—' }}</dd></div>
+        <div><dt>Phone</dt><dd>{{ member.phone || '—' }}</dd></div>
+        <div class="full-width"><dt>Notes</dt><dd>{{ member.notes || '—' }}</dd></div>
+      </dl>
+
+      <section *ngIf="canReadAssignments()" class="assignment-section">
+        <div class="section-header"><div><p class="eyebrow">Restaurant scope</p><h3>Outlet assignments</h3></div></div>
+        <p *ngIf="assignmentsState() === 'loading'" class="state-message" role="status">Loading outlet assignments…</p>
+        <p *ngIf="assignmentsState() === 'forbidden'" class="state-message" role="alert">You do not have permission to read outlet assignments.</p>
+        <p *ngIf="assignmentError()" class="notice notice-error" role="alert">{{ assignmentError() }}</p>
+        <div *ngIf="assignmentsState() === 'ready'" class="table-scroll">
+          <table>
+            <thead><tr><th>Outlet</th><th>Primary</th><th>Start date</th><th>End date</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let assignment of assignments()">
+                <td>{{ outletName(assignment.outletId) }}</td><td>{{ assignment.isPrimary ? 'Yes' : 'No' }}</td>
+                <td>{{ assignment.startDate | date:'mediumDate' }}</td>
+                <td>
+                  <input *ngIf="canUpdateAssignments() && !assignment.isPrimary && assignment.status === 'ACTIVE'"
+                         type="date" [value]="assignment.endDate || ''"
+                         [attr.aria-label]="'Assignment end date for ' + outletName(assignment.outletId)"
+                         (change)="updateOutletAssignment(assignment, { endDate: $any($event.target).value || null })"
+                         [disabled]="assignmentBusyId() !== null" />
+                  <span *ngIf="!canUpdateAssignments() || assignment.isPrimary || assignment.status !== 'ACTIVE'">{{ assignment.endDate ? (assignment.endDate | date:'mediumDate') : '—' }}</span>
+                </td>
+                <td>{{ assignment.status }}</td>
+                <td class="row-actions">
+                  <button *ngIf="canUpdateAssignments() && !assignment.isPrimary && assignment.status === 'ACTIVE'"
+                          class="button button-small button-secondary" type="button"
+                          (click)="updateOutletAssignment(assignment, { status: 'INACTIVE' })"
+                          [disabled]="assignmentBusyId() !== null">
+                    {{ assignmentBusyId() === assignment.id ? 'Saving…' : 'Deactivate' }}
+                  </button>
+                  <button *ngIf="canDeleteAssignments() && !assignment.isPrimary && assignment.status === 'ACTIVE'"
+                          class="button button-small button-secondary" type="button"
+                          (click)="removeOutletAssignment(assignment)"
+                          [disabled]="assignmentBusyId() !== null">
+                    {{ assignmentBusyId() === assignment.id ? 'Removing…' : 'Remove' }}
+                  </button>
+                  <span *ngIf="assignment.isPrimary">Primary assignment</span>
+                </td>
+              </tr>
+              <tr *ngIf="assignments().length === 0"><td colspan="6" class="empty-state">No outlet assignments were returned.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <form *ngIf="canCreateAssignments() && activeOutlets().length" class="assignment-form" [formGroup]="assignmentForm" (ngSubmit)="addOutletAssignment()">
+          <label>Additional outlet
+            <select formControlName="outletId"><option value="">Select outlet</option><option *ngFor="let outlet of activeOutlets()" [value]="outlet.id">{{ outlet.name }}</option></select>
+          </label>
+          <label>Assignment start date<input type="date" formControlName="startDate" /></label>
+          <button class="button button-secondary" type="submit" [disabled]="assignmentsBusy()">{{ assignmentsBusy() ? 'Adding…' : 'Add assignment' }}</button>
+        </form>
+      </section>
+    </section>
+  </ng-container>
+</main>

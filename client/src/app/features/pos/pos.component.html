@@ -1,0 +1,143 @@
+<section class="pos-page">
+  <header class="pos-header">
+    <div class="title-wrap">
+      <p class="eyebrow">Operations</p>
+      <h1>Point of Sale</h1>
+      <p class="context-label">Outlet: <strong>{{ outletName() }}</strong></p>
+    </div>
+    <button type="button" class="secondary-btn" [disabled]="submitting() || !!pendingAttempt() || cart().length === 0" (click)="clearCart()">
+      Clear cart
+    </button>
+  </header>
+
+  <div class="request-state" role="status" *ngIf="!contextReady()">{{ contextMessage() }}</div>
+  <div class="request-state error" role="alert" *ngIf="submissionWarning()">{{ submissionWarning() }}</div>
+  <div class="request-state error" role="alert" *ngIf="optionsError()">{{ optionsError() }}</div>
+  <div class="request-state error" role="alert" *ngIf="pendingAttempt() && !canRetryPendingOrder()">
+    This order submission is awaiting reconciliation in its original authorized context. New order submission is paused.
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <label for="pos-order-type">Order type</label>
+      <select id="pos-order-type" [ngModel]="selectedOrderType()" (ngModelChange)="setOrderType($event)" [disabled]="submitting() || !!pendingAttempt() || !contextReady()">
+        <option *ngFor="let type of orderTypes" [value]="type.value">{{ type.label }}</option>
+      </select>
+    </div>
+    <div class="toolbar-group search-group">
+      <label for="pos-menu-search">Search menu</label>
+      <input id="pos-menu-search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Search menu items..." [disabled]="!contextReady()" />
+    </div>
+  </div>
+
+  <div class="pos-layout">
+    <aside class="menu-panel">
+      <div class="request-state" *ngIf="contextReady() && loadingMenu()">Loading menu items...</div>
+      <div class="request-state error" *ngIf="menuError()">{{ menuError() }}</div>
+      <div class="menu-grid" *ngIf="contextReady() && !loadingMenu() && !menuError()">
+        <article class="menu-item" *ngFor="let item of visibleItems()">
+          <div class="menu-head">
+            <span class="veg-indicator">{{ item.isVegetarian ? 'V' : item.itemType }}</span>
+            <span class="status-pill">Available</span>
+          </div>
+          <h3>{{ item.name }}</h3>
+          <p>{{ item.description || item.sku }}</p>
+          <button type="button" class="add-btn" [disabled]="submitting() || !!pendingAttempt() || optionsLoading()" (click)="addItem(item)">
+            {{ optionsLoading() ? 'Loading options...' : 'Add to order' }}
+          </button>
+        </article>
+        <div class="empty-state" *ngIf="visibleItems().length === 0">
+          <p>{{ menuItems().length ? 'No menu items match your search.' : 'No active menu items are available.' }}</p>
+        </div>
+      </div>
+    </aside>
+
+    <aside class="cart-panel">
+      <div class="cart-header">
+        <div>
+          <p class="cart-label">Current order</p>
+          <h2>{{ itemCount() }} item(s)</h2>
+        </div>
+        <span class="order-badge">{{ selectedOrderType() }}</span>
+      </div>
+
+      <div class="order-lines">
+        <div class="order-line" *ngFor="let line of cart()">
+          <div class="line-copy">
+            <strong>{{ line.item.name }}</strong>
+            <small *ngIf="line.variantName">Variant: {{ line.variantName }}</small>
+            <small>{{ line.variantSku || line.item.sku }}</small>
+            <small *ngFor="let modifierName of getModifierNames(line)">{{ modifierName }}</small>
+          </div>
+          <div class="line-actions">
+            <button type="button" aria-label="Decrease quantity" [disabled]="submitting() || !!pendingAttempt()" (click)="updateQuantity(line.key, -1)">−</button>
+            <span>{{ line.quantity }}</span>
+            <button type="button" aria-label="Increase quantity" [disabled]="submitting() || !!pendingAttempt()" (click)="updateQuantity(line.key, 1)">+</button>
+          </div>
+          <button type="button" class="remove-btn" [disabled]="submitting() || !!pendingAttempt()" (click)="removeItem(line.key)">Remove</button>
+        </div>
+        <div class="empty-state" *ngIf="cart().length === 0">
+          <p>Your order is empty</p>
+        </div>
+      </div>
+
+      <p class="pricing-note">The backend validates current menu pricing and calculates all totals when the order is created.</p>
+      <p class="request-state error" role="alert" *ngIf="contextReady() && !canCreateOrders()">
+        You don't have permission to create orders in this context.
+      </p>
+      <div class="request-state error" role="alert" *ngIf="submitError()">{{ submitError() }}</div>
+      <div class="request-state error" role="alert" *ngIf="orderRefreshError()">{{ orderRefreshError() }}</div>
+      <div class="action-row">
+        <button type="button" class="primary-btn" [disabled]="!canSubmit()" (click)="submitOrder()">
+          {{ submitting() ? 'Creating order...' : 'Create draft order' }}
+        </button>
+        <button type="button" class="secondary-btn" *ngIf="canRetryPendingOrder()" [disabled]="submitting()" (click)="retryPendingOrder()">
+          {{ submitting() ? 'Checking previous submission...' : 'Retry / verify previous submission' }}
+        </button>
+      </div>
+
+      <div class="success-state" role="status" *ngIf="createdOrder() as order">
+        <strong>Order {{ order.orderNumber }} created</strong>
+        <p>Status: {{ order.status }} · Total: {{ order.currency }} {{ order.grandTotal }}</p>
+        <a [routerLink]="['/orders', order.id]">View order details</a>
+        <button type="button" class="secondary-btn" (click)="dismissConfirmation()">Dismiss</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="configuration-backdrop" *ngIf="configuringItem() as item">
+    <section class="configuration-dialog" role="dialog" aria-modal="true" [attr.aria-label]="'Configure ' + item.name">
+      <header class="configuration-header">
+        <div><p class="eyebrow">Order options</p><h2>{{ item.name }}</h2></div>
+        <button type="button" class="secondary-btn" (click)="closeItemConfiguration()">Close</button>
+      </header>
+      <p *ngIf="optionsLoading()" role="status">Loading item options...</p>
+      <ng-container *ngIf="itemOptions() as options">
+        <fieldset *ngIf="options.variants.length" class="option-group">
+          <legend>Variant <span aria-hidden="true">*</span></legend>
+          <label class="option-choice" *ngFor="let variant of options.variants">
+            <input type="radio" name="pos-variant" [value]="variant.id" [checked]="selectedVariantId() === variant.id" (change)="selectedVariantId.set(variant.id)" />
+            <span>{{ variant.name }} <small>({{ variant.sku }})</small></span>
+          </label>
+        </fieldset>
+        <fieldset *ngFor="let group of options.modifierGroups" class="option-group">
+          <legend>{{ group.name }} <span *ngIf="group.isRequired || group.minSelections > 0" aria-hidden="true">*</span></legend>
+          <p>Choose {{ group.minSelections }}–{{ group.maxSelections }}. {{ group.selectionType === 'SINGLE' ? 'Select one.' : 'Multiple selections allowed.' }}</p>
+          <label class="option-choice" *ngFor="let modifier of group.modifiers">
+            <input
+              [type]="group.selectionType === 'SINGLE' ? 'radio' : 'checkbox'"
+              [name]="'pos-modifier-' + group.id"
+              [checked]="isModifierSelected(group.id, modifier.id)"
+              (change)="onModifierInput(group, modifier.id, $event)" />
+            <span>{{ modifier.name }} <small *ngIf="modifier.priceAdjustment !== '0.00'">({{ modifier.priceAdjustment }})</small></span>
+          </label>
+        </fieldset>
+      </ng-container>
+      <p class="request-state error" role="alert" *ngIf="configurationError()">{{ configurationError() }}</p>
+      <footer class="configuration-actions">
+        <button type="button" class="secondary-btn" (click)="closeItemConfiguration()">Cancel</button>
+        <button type="button" class="primary-btn" [disabled]="optionsLoading() || !itemOptions()" (click)="confirmItemConfiguration()">Add item</button>
+      </footer>
+    </section>
+  </div>
+</section>

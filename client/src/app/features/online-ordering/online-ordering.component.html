@@ -1,0 +1,248 @@
+<section class="ordering-shell">
+  <header class="header-bar">
+    <div class="brand-block">
+      <div class="brand-mark">RS</div>
+      <div>
+        <strong>{{ restaurant().name }}</strong>
+        <small>{{ restaurant().outlet }} · {{ restaurant().city }}</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="header-link" (click)="activeView.set('landing')">Home</button>
+      <button type="button" class="header-link" (click)="activeView.set('menu')">Menu</button>
+      <button type="button" class="header-link cart-link" (click)="activeView.set('cart')">Cart ({{ cartCount() }})</button>
+    </div>
+  </header>
+
+  <div *ngIf="activeView() === 'landing'" class="view-panel">
+    <div class="hero-card">
+      <div>
+        <p class="eyebrow">Order online</p>
+        <h1>{{ restaurant().name }}</h1>
+        <p>{{ restaurant().description }}</p>
+      </div>
+      <div class="chip-row">
+        <span class="chip">{{ restaurant().operatingStatus }}</span>
+        <span class="chip">ETA {{ restaurant().eta }}</span>
+      </div>
+    </div>
+
+    <div class="landing-grid">
+      <section class="panel">
+        <h2>Service modes</h2>
+        <div class="service-row">
+          <button type="button" class="tab-btn" [class.active]="orderType() === 'pickup'" (click)="orderType.set('pickup')">Pickup</button>
+          <button type="button" class="tab-btn" [class.active]="orderType() === 'dine-in'" (click)="orderType.set('dine-in')">Dine-in</button>
+          <button type="button" class="tab-btn" [class.active]="orderType() === 'delivery'" (click)="orderType.set('delivery')">Delivery</button>
+        </div>
+        <p class="helper">Ordering source: {{ context().source === 'qr' ? 'QR table ordering' : 'Online ordering' }}</p>
+      </section>
+
+      <section class="panel">
+        <h2>Order context</h2>
+        <div class="info-stack">
+          <div><label>Restaurant</label><strong>{{ restaurant().name }}</strong></div>
+          <div><label>Outlet</label><strong>{{ restaurant().outlet }}</strong></div>
+          <div *ngIf="context().tableNumber"><label>Table</label><strong>{{ context().tableNumber }}</strong></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="cta-row">
+      <button type="button" class="primary-btn" (click)="activeView.set('menu')">Browse menu</button>
+      <button type="button" class="secondary-btn" (click)="activeView.set('qr')">View QR management</button>
+    </div>
+  </div>
+
+  <div *ngIf="activeView() === 'menu'" class="view-panel menu-layout">
+    <aside class="panel category-panel">
+      <h2>Categories</h2>
+      <div class="category-list">
+        <button type="button" class="category-btn" *ngFor="let category of categories()" [class.active]="selectedCategory() === category" (click)="selectedCategory.set(category)">
+          {{ category }}
+        </button>
+      </div>
+    </aside>
+
+    <section class="panel menu-panel">
+      <div class="search-row">
+        <input type="text" [(ngModel)]="searchText" placeholder="Search menu items" />
+      </div>
+      <div class="menu-grid">
+        <article *ngFor="let item of filteredMenu()" class="menu-card">
+          <div class="menu-top">
+            <div>
+              <h3>{{ item.name }}</h3>
+              <small>{{ item.category }}</small>
+            </div>
+            <span class="status-pill" *ngIf="item.popular">Popular</span>
+          </div>
+          <p>{{ item.description }}</p>
+          <div class="price-row">
+            <strong>{{ formatCurrency(item.price) }}</strong>
+            <span class="availability" [class.unavailable]="!item.available">{{ item.available ? 'Available' : 'Unavailable' }}</span>
+          </div>
+          <div class="menu-actions">
+            <button type="button" class="secondary-btn" (click)="openItem(item)">Details</button>
+            <button type="button" class="primary-btn" [disabled]="!item.available" (click)="addQuickItem(item)">Add</button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="selectedItem() as item" class="item-detail panel">
+    <div class="panel-header">
+      <h2>{{ item.name }}</h2>
+      <button type="button" class="secondary-btn" (click)="selectedItem.set(null)">Close</button>
+    </div>
+    <div class="item-detail-body">
+      <div>
+        <p>{{ item.description }}</p>
+        <div class="modifier-list">
+          <label *ngFor="let modifier of item.modifiers">
+            <input type="checkbox" />
+            <span>{{ modifier.label }} + {{ formatCurrency(modifier.price) }}</span>
+          </label>
+        </div>
+      </div>
+      <div class="detail-actions">
+        <textarea [(ngModel)]="orderNote" rows="3" placeholder="Special instructions"></textarea>
+        <div class="cta-row">
+          <strong>{{ formatCurrency(item.price) }}</strong>
+          <button type="button" class="primary-btn" (click)="addSelectedItem()">Add to cart</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="activeView() === 'cart'" class="view-panel cart-layout">
+    <section class="panel cart-panel">
+      <div class="panel-header">
+        <h2>Cart</h2>
+        <button type="button" class="secondary-btn" (click)="clearCart()">Clear</button>
+      </div>
+      <div class="cart-list" *ngIf="cart().length; else emptyCart">
+        <div class="cart-item" *ngFor="let item of cart()">
+          <div>
+            <strong>{{ item.name }}</strong>
+            <small>{{ item.modifiers.join(', ') || 'No modifiers' }}</small>
+          </div>
+          <div class="quantity-box">
+            <button type="button" (click)="updateQty(item.itemId, -1)">−</button>
+            <span>{{ item.quantity }}</span>
+            <button type="button" (click)="updateQty(item.itemId, 1)">+</button>
+          </div>
+          <strong>{{ formatCurrency(item.unitPrice * item.quantity) }}</strong>
+          <button type="button" class="ghost-btn" (click)="removeItem(item.itemId)">Remove</button>
+        </div>
+      </div>
+      <ng-template #emptyCart>
+        <div class="empty-state">Your cart is empty. Start with the menu.</div>
+      </ng-template>
+    </section>
+
+    <aside class="panel summary-panel">
+      <h2>Summary</h2>
+      <div class="totals">
+        <div><span>Subtotal</span><strong>{{ formatCurrency(subtotal()) }}</strong></div>
+        <div><span>Tax</span><strong>{{ formatCurrency(tax()) }}</strong></div>
+        <div class="grand"><span>Total</span><strong>{{ formatCurrency(total()) }}</strong></div>
+      </div>
+      <button type="button" class="primary-btn" (click)="activeView.set('checkout')">Proceed to checkout</button>
+    </aside>
+  </div>
+
+  <div *ngIf="activeView() === 'checkout'" class="view-panel checkout-layout">
+    <section class="panel form-panel">
+      <h2>Checkout</h2>
+      <div class="fields-grid">
+        <label>
+          <span>Name</span>
+          <input type="text" [(ngModel)]="customerName" />
+        </label>
+        <label>
+          <span>Mobile</span>
+          <input type="text" [(ngModel)]="mobile" />
+        </label>
+        <label>
+          <span>Email</span>
+          <input type="email" [(ngModel)]="email" />
+        </label>
+        <label>
+          <span>Service type</span>
+          <select [(ngModel)]="orderType">
+            <option value="dine-in">Dine-in</option>
+            <option value="pickup">Pickup</option>
+            <option value="delivery">Delivery</option>
+          </select>
+        </label>
+        <label>
+          <span>Payment</span>
+          <select [(ngModel)]="paymentMethod">
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Card">Card</option>
+            <option value="Pay at Counter">Pay at Counter</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <aside class="panel summary-panel">
+      <h2>Price summary</h2>
+      <div class="totals">
+        <div><span>Subtotal</span><strong>{{ formatCurrency(subtotal()) }}</strong></div>
+        <div><span>Tax</span><strong>{{ formatCurrency(tax()) }}</strong></div>
+        <div class="grand"><span>Total</span><strong>{{ formatCurrency(total()) }}</strong></div>
+      </div>
+      <button type="button" class="primary-btn" (click)="placeOrder()">Place order</button>
+    </aside>
+  </div>
+
+  <div *ngIf="activeView() === 'confirm'" class="view-panel confirmation-panel">
+    <section class="panel" *ngIf="currentOrder() as order">
+      <p class="eyebrow">Order confirmed</p>
+      <h2>Order #{{ order.orderNumber }}</h2>
+      <div class="confirmation-meta">
+        <div><label>Outlet</label><strong>{{ order.outlet }}</strong></div>
+        <div><label>Type</label><strong>{{ order.orderType }}</strong></div>
+        <div><label>Payment</label><strong>{{ order.paymentMethod }}</strong></div>
+        <div><label>Total</label><strong>{{ formatCurrency(order.total) }}</strong></div>
+      </div>
+      <div class="cta-row">
+        <button type="button" class="primary-btn" (click)="activeView.set('track')">Track order</button>
+        <button type="button" class="secondary-btn" (click)="activeView.set('menu')">Order more</button>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="activeView() === 'track'" class="view-panel tracking-panel">
+    <section class="panel">
+      <h2>Order tracking</h2>
+      <div class="timeline">
+        <div class="timeline-step" [class.done]="true"><span>Placed</span></div>
+        <div class="timeline-step" [class.done]="true"><span>Confirmed</span></div>
+        <div class="timeline-step" [class.done]="true"><span>Preparing</span></div>
+        <div class="timeline-step"><span>Ready</span></div>
+      </div>
+      <p class="helper">Current status: Confirmed</p>
+    </section>
+  </div>
+
+  <div *ngIf="activeView() === 'qr'" class="view-panel qr-panel">
+    <section class="panel">
+      <div class="panel-header">
+        <h2>QR ordering</h2>
+      </div>
+      <div class="qr-grid">
+        <article *ngFor="let qr of qrCodes()" class="qr-card">
+          <div class="qr-box">QR</div>
+          <strong>{{ qr.table }}</strong>
+          <small>{{ qr.outlet }}</small>
+          <span class="status-pill" [ngClass]="getStatusStyle(qr.status)">{{ qr.status }}</span>
+        </article>
+      </div>
+    </section>
+  </div>
+</section>

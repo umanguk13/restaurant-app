@@ -1,0 +1,1 @@
+export { createProcurementRouter } from './presentation/routes';

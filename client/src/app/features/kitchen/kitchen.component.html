@@ -1,0 +1,165 @@
+<section class="kitchen-page">
+  <header class="kitchen-header">
+    <div>
+      <p class="eyebrow">Kitchen</p>
+      <h1>Kitchen Display System</h1>
+      <p class="queue-note">Outlet-scoped KOT queue · refresh for updates</p>
+    </div>
+    <button type="button" class="secondary-btn" [disabled]="queueState() === 'loading'" (click)="refresh()">
+      {{ queueState() === 'loading' ? 'Refreshing...' : 'Refresh queue' }}
+    </button>
+  </header>
+
+  <div class="summary-grid">
+    <article class="summary-card">
+      <label>Open KOTs</label>
+      <strong>{{ summary().open }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Queued</label>
+      <strong>{{ summary().queued }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>In progress</label>
+      <strong>{{ summary().inProgress }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Ready</label>
+      <strong>{{ summary().ready }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Completed</label>
+      <strong>{{ summary().completed }}</strong>
+    </article>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-group search-box">
+      <label for="kitchen-search">Search</label>
+      <input id="kitchen-search" type="search" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="KOT, order, table, item..." />
+    </div>
+    <div class="toolbar-group">
+      <label for="kitchen-station-filter">Station</label>
+      <select id="kitchen-station-filter" [ngModel]="stationFilter()" (ngModelChange)="changeStationFilter($event)">
+        <option value="">All stations</option>
+        <option *ngFor="let station of stations()" [value]="station.id">{{ station.name }}</option>
+      </select>
+    </div>
+  </div>
+
+  <p class="request-state" *ngIf="queueState() === 'idle'">Validating the selected kitchen context...</p>
+  <p class="request-state" *ngIf="queueState() === 'context'">Select an authorized outlet to load its kitchen queue.</p>
+  <p class="request-state" *ngIf="queueState() === 'loading'">Loading outlet KOTs...</p>
+  <p class="request-state error" role="alert" *ngIf="queueError()">{{ queueError() }}</p>
+  <p class="request-state error" role="alert" *ngIf="actionError()">{{ actionError() }}</p>
+  <div class="empty-state" *ngIf="queueState() === 'ready' && tickets().length === 0">
+    <p>No KOTs are available in this outlet.</p>
+  </div>
+  <div class="empty-state" *ngIf="queueState() === 'ready' && tickets().length > 0 && visibleTickets().length === 0">
+    <p>No KOTs match the current search or station filter.</p>
+  </div>
+
+  <div class="board-grid" *ngIf="queueState() === 'ready'">
+    <section class="board-column" *ngFor="let column of columns()">
+      <div class="column-header">
+        <h2>{{ statusLabel(column) }}</h2>
+        <span>{{ groupFor(column).length }}</span>
+      </div>
+
+      <div class="ticket-list">
+        <article class="ticket-card" *ngFor="let ticket of groupFor(column)">
+          <div class="ticket-top">
+            <div>
+              <p class="ticket-code">{{ ticket.kotNumber }}</p>
+              <small>Order ID {{ ticket.orderId }}</small>
+            </div>
+            <span class="priority-badge" [ngClass]="ticket.priority.toLowerCase()">{{ ticket.priority }}</span>
+          </div>
+
+          <div class="ticket-meta">
+            <span>{{ statusLabel(ticket.orderType) }}</span>
+            <span>{{ ticket.tableReference || ticket.customerName || 'No table reference' }}</span>
+          </div>
+
+          <div class="time-row">
+            <strong *ngIf="elapsedMinutes(ticket.createdAt) !== null">{{ elapsedMinutes(ticket.createdAt) }} min elapsed</strong>
+            <span>Created {{ ticket.createdAt | date: 'medium' }}</span>
+          </div>
+          <div class="time-row" *ngIf="ticket.updatedAt">
+            <span>Updated {{ ticket.updatedAt | date: 'medium' }}</span>
+          </div>
+          <p class="ticket-notes" *ngIf="ticket.notes">{{ ticket.notes }}</p>
+
+          <ul class="item-list">
+            <li *ngFor="let item of visibleItems(ticket)">
+              <div class="item-details">
+                <span class="item-name">{{ item.quantity }} × {{ item.itemNameSnapshot }}</span>
+                <small>{{ stationName(item.stationId) }}</small>
+                <small *ngIf="item.specialInstructions">{{ item.specialInstructions }}</small>
+                <small *ngFor="let modifier of item.modifierSnapshot">{{ modifier.quantity }} × {{ modifier.name }}</small>
+              </div>
+              <div class="item-controls">
+                <span class="item-status" [ngClass]="'status-' + item.status.toLowerCase()">{{ statusLabel(item.status) }}</span>
+                <div class="item-actions" *ngIf="canTransition() && itemActions(item.status).length">
+                  <button
+                    type="button"
+                    class="secondary-btn"
+                    *ngFor="let action of itemActions(item.status)"
+                    [disabled]="pendingItemId() !== null || pendingKotId() !== null"
+                    (click)="transitionItem(item, action.status)">
+                    {{ pendingItemId() === item.id ? 'Updating...' : action.label }}
+                  </button>
+                </div>
+                <div class="confirmation" *ngIf="confirmingItemAction()?.itemId === item.id">
+                  <span>Confirm {{ confirmingItemAction()?.status === 'VOIDED' ? 'voiding' : 'cancelling' }} this item?</span>
+                  <button type="button" class="secondary-btn" [disabled]="pendingItemId() !== null" (click)="confirmItemTransition(item)">Confirm</button>
+                  <button type="button" class="secondary-btn" [disabled]="pendingItemId() !== null" (click)="cancelItemConfirmation()">Keep item</button>
+                </div>
+              </div>
+            </li>
+          </ul>
+
+          <div class="ticket-actions" *ngIf="canVoidKot() && (ticket.status === 'QUEUED' || ticket.status === 'IN_PROGRESS')">
+            <button
+              type="button"
+              class="secondary-btn"
+              [disabled]="pendingKotId() !== null || pendingItemId() !== null"
+              *ngIf="voidingKotId() !== ticket.id"
+              (click)="beginVoidKot(ticket)">
+              Void KOT
+            </button>
+          </div>
+          <div class="ticket-actions" *ngIf="canCancelKot(ticket)">
+            <button
+              type="button"
+              class="secondary-btn"
+              [disabled]="pendingKotId() !== null || pendingItemId() !== null"
+              *ngIf="cancellingKotId() !== ticket.id"
+              (click)="beginCancelKot(ticket)">
+              Cancel KOT
+            </button>
+          </div>
+          <div class="confirmation" *ngIf="cancellingKotId() === ticket.id">
+            <span>Cancel this entire KOT?</span>
+            <div class="ticket-actions">
+              <button type="button" class="secondary-btn" [disabled]="pendingKotId() !== null" (click)="cancelKot(ticket)">
+                {{ pendingKotId() === ticket.id ? 'Cancelling...' : 'Confirm cancellation' }}
+              </button>
+              <button type="button" class="secondary-btn" [disabled]="pendingKotId() !== null" (click)="cancelKotConfirmation()">Keep KOT</button>
+            </div>
+          </div>
+          <div class="void-confirmation" *ngIf="voidingKotId() === ticket.id">
+            <label [for]="'void-reason-' + ticket.id">Reason for voiding this KOT</label>
+            <textarea [id]="'void-reason-' + ticket.id" rows="2" maxlength="500" [ngModel]="voidReason()" (ngModelChange)="voidReason.set($event)"></textarea>
+            <div class="ticket-actions">
+              <button type="button" class="secondary-btn" [disabled]="!voidReason().trim() || pendingKotId() !== null" (click)="voidKot(ticket)">
+                {{ pendingKotId() === ticket.id ? 'Voiding...' : 'Confirm void' }}
+              </button>
+              <button type="button" class="secondary-btn" [disabled]="pendingKotId() !== null" (click)="cancelVoidKot()">Keep KOT</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</section>

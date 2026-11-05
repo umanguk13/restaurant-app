@@ -1,0 +1,145 @@
+<main class="supplier-page">
+  <section class="hero-card">
+    <div>
+      <p class="eyebrow">Procurement</p>
+      <h1>{{ title() }}</h1>
+      <p class="subtitle">{{ description() }}</p>
+    </div>
+    <div class="hero-actions">
+      <button type="button" class="ghost-btn" (click)="back()">Back to List</button>
+      <button *ngIf="!isCreate" type="button" class="primary-btn" (click)="openCreate()">+ New Supplier</button>
+    </div>
+  </section>
+
+  <ng-container *ngIf="!isCreate && !isEdit; else formView">
+    <section class="toolbar">
+      <div class="filter-group search-box">
+        <label>Search</label>
+        <input type="search" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search supplier, contact, email, GST..." />
+      </div>
+    </section>
+
+    <section class="content-grid" *ngIf="selectedSupplier() as supplier; else listOnly">
+      <section class="panel list-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Suppliers</h2>
+            <p>Dedicated master data with route-based detail and edit states.</p>
+          </div>
+          <button type="button" class="primary-btn" (click)="openCreate()">Create Supplier</button>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Supplier</th>
+                <th>Contact</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>GST / Tax</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of filteredSuppliers()" (click)="openDetail(item)">
+                <td><strong>{{ item.name }}</strong><small>{{ item.category }}</small></td>
+                <td>{{ item.contactPerson }}</td>
+                <td>{{ item.email }}</td>
+                <td>{{ item.phone }}</td>
+                <td>{{ item.gstNumber || 'N/A' }}</td>
+                <td>{{ item.status }}</td>
+                <td class="row-actions" (click)="$event.stopPropagation()">
+                  <button type="button" class="inline-btn" (click)="openDetail(item)">View</button>
+                  <button type="button" class="inline-btn" (click)="openEdit(item)">Edit</button>
+                  <button type="button" class="inline-btn danger" (click)="remove(item)">Delete</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel detail-panel">
+        <div class="panel-header">
+          <div>
+            <h2>{{ supplier.name }}</h2>
+            <p>{{ supplier.category }} · {{ supplier.contactPerson }}</p>
+          </div>
+          <span class="status-badge" [ngClass]="supplier.status === 'ACTIVE' ? 'active' : 'inactive'">{{ supplier.status }}</span>
+        </div>
+        <div class="detail-grid">
+          <div><label>Email</label><strong>{{ supplier.email }}</strong></div>
+          <div><label>Phone</label><strong>{{ supplier.phone }}</strong></div>
+          <div><label>Address</label><strong>{{ supplier.address }}</strong></div>
+          <div><label>GST</label><strong>{{ supplier.gstNumber || 'N/A' }}</strong></div>
+        </div>
+        <div class="detail-actions">
+          <button type="button" class="secondary-btn" (click)="openEdit(supplier)">Edit</button>
+          <button type="button" class="secondary-btn" (click)="back()">Back</button>
+        </div>
+      </aside>
+    </section>
+
+    <ng-template #listOnly>
+      <section class="panel list-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Suppliers</h2>
+            <p>Dedicated master data with route-based detail and edit states.</p>
+          </div>
+          <button type="button" class="primary-btn" (click)="openCreate()">Create Supplier</button>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Supplier</th>
+                <th>Contact</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>GST / Tax</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of filteredSuppliers()" (click)="openDetail(item)">
+                <td><strong>{{ item.name }}</strong><small>{{ item.category }}</small></td>
+                <td>{{ item.contactPerson }}</td>
+                <td>{{ item.email }}</td>
+                <td>{{ item.phone }}</td>
+                <td>{{ item.gstNumber || 'N/A' }}</td>
+                <td>{{ item.status }}</td>
+                <td class="row-actions" (click)="$event.stopPropagation()">
+                  <button type="button" class="inline-btn" (click)="openDetail(item)">View</button>
+                  <button type="button" class="inline-btn" (click)="openEdit(item)">Edit</button>
+                  <button type="button" class="inline-btn danger" (click)="remove(item)">Delete</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </ng-template>
+  </ng-container>
+
+  <ng-template #formView>
+    <section class="form-card">
+      <form [formGroup]="form" (ngSubmit)="save()" class="form-grid" novalidate>
+        <div class="field field-wide"><label for="name">Supplier Name <span>*</span></label><input id="name" formControlName="name" /></div>
+        <div class="field"><label for="contactPerson">Contact Person</label><input id="contactPerson" formControlName="contactPerson" /></div>
+        <div class="field"><label for="email">Email</label><input id="email" formControlName="email" /></div>
+        <div class="field"><label for="phone">Phone</label><input id="phone" formControlName="phone" /></div>
+        <div class="field field-wide"><label for="address">Address</label><input id="address" formControlName="address" /></div>
+        <div class="field"><label for="gstNumber">GST / Tax</label><input id="gstNumber" formControlName="gstNumber" /></div>
+        <div class="field"><label for="category">Category</label><input id="category" formControlName="category" /></div>
+        <div class="field"><label for="status">Status</label><select id="status" formControlName="status"><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option></select></div>
+        <div class="actions field-wide">
+          <button type="button" class="btn-secondary" (click)="back()">Cancel</button>
+          <button type="submit" class="btn-primary">{{ isCreate ? 'Save Supplier' : 'Save Changes' }}</button>
+        </div>
+      </form>
+    </section>
+  </ng-template>
+</main>

@@ -1,0 +1,93 @@
+<div class="page-wrapper" [class.sidebar-open]="sidebarOpen">
+  <header class="page-header">
+    <div class="header-wrapper">
+      <button type="button" class="mobile-menu" aria-label="Toggle navigation" (click)="toggleSidebar()">
+        <span></span><span></span><span></span>
+      </button>
+      <a class="brand" routerLink="/dashboard">
+        <span class="brand-mark">RP</span>
+        <span class="brand-copy"><strong>Restaurant Platform</strong><small>Operations shell</small></span>
+      </a>
+      <div class="header-context">
+        <span class="context-label">Context</span>
+        <div class="context-controls">
+          <span class="organization-context">{{ contextService.organization()?.name || 'Organization unavailable' }}</span>
+          <select [value]="context().workspaceId || ''" (change)="changeWorkspace($event)" aria-label="Workspace" [disabled]="contextBusy()">
+            <option value="" [selected]="!context().workspaceId">Select workspace</option>
+            <option *ngFor="let option of contextService.workspaces()" [value]="option.id" [selected]="option.id === context().workspaceId">{{ option.name }}</option>
+          </select>
+          <select [value]="context().restaurantId || ''" (change)="changeRestaurant($event)" aria-label="Restaurant" [disabled]="contextBusy() || !context().workspaceId">
+            <option value="" [selected]="!context().restaurantId">Select restaurant</option>
+            <option *ngFor="let option of contextService.restaurants()" [value]="option.id" [selected]="option.id === context().restaurantId">{{ option.name }}</option>
+          </select>
+          <select [value]="context().outletId || ''" (change)="changeOutlet($event)" aria-label="Outlet" [disabled]="contextBusy() || !context().restaurantId">
+            <option value="" [selected]="!context().outletId">Select outlet</option>
+            <option *ngFor="let option of contextService.outlets()" [value]="option.id" [selected]="option.id === context().outletId">{{ option.name }}</option>
+          </select>
+          <button type="button" class="context-reset" (click)="resetContext()" [disabled]="contextBusy() || !context().workspaceId">Reset scope</button>
+        </div>
+        <small class="context-label" *ngIf="contextService.optionsLoading()">Loading authorized locations…</small>
+        <small class="context-label" *ngIf="context().organizationId && !contextService.workspaces().length && !contextService.optionsLoading() && !contextService.optionsError()">No authorized workspaces are available for this organization.</small>
+        <small class="context-label" *ngIf="context().workspaceId && !contextService.restaurants().length && !contextService.optionsLoading() && !contextService.optionsError()">No authorized restaurants are available in this workspace.</small>
+        <small class="context-label" *ngIf="context().restaurantId && !context().outletId && contextService.outlets().length">Restaurant-wide context</small>
+        <small class="context-label" *ngIf="context().restaurantId && !contextService.outlets().length && !contextService.optionsLoading() && !contextService.optionsError()">No authorized outlets are available; restaurant-wide context is active.</small>
+        <small class="context-label" *ngIf="context().outletId">Outlet context</small>
+        <small class="context-label" *ngIf="context().restaurantId">{{ contextLabel() }}</small>
+        <small class="context-label" role="status" *ngIf="contextService.restorationNotice()">{{ contextService.restorationNotice() }}</small>
+        <small class="context-label" role="status" *ngIf="contextService.storageWarning()">{{ contextService.storageWarning() }}</small>
+        <small class="context-error" *ngIf="contextService.optionsError() as contextError">{{ contextError }}</small>
+      </div>
+      <div class="nav-right">
+        <button type="button" class="header-icon" aria-label="Search" routerLink="/dashboard">⌕</button>
+        <button type="button" class="header-icon" aria-label="Notifications" routerLink="/dashboard">🔔</button>
+        <div class="profile-nav">
+          <button type="button" class="profile-trigger" (click)="toggleProfile()" [attr.aria-expanded]="profileOpen">
+            <span class="avatar">{{ initials() }}</span>
+            <span class="profile-copy" *ngIf="authService.user() as user"><strong>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</strong><small>{{ user.email }}</small></span>
+            <span class="chevron">⌄</span>
+          </button>
+          <div class="profile-dropdown" *ngIf="profileOpen">
+            <div class="profile-summary" *ngIf="authService.user() as user">
+              <span class="avatar large">{{ initials() }}</span>
+              <div><strong>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</strong><small>{{ user.email }}</small></div>
+            </div>
+            <a routerLink="/profile" (click)="closeMenus()">Profile</a>
+            <a routerLink="/settings" (click)="closeMenus()">Preferences</a>
+            <button type="button" (click)="logout()">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="page-body-wrapper">
+    <aside class="sidebar-wrapper" [class.open]="sidebarOpen">
+      <nav class="sidebar-main" aria-label="Main navigation">
+        <p class="sidebar-title">Main menu</p>
+        <ng-container *ngFor="let item of navigation()">
+          <a [routerLink]="item.route || '/dashboard'" routerLinkActive="active" (click)="closeSidebar()"><span class="nav-dot"></span>{{ item.label }}</a>
+        </ng-container>
+        <p *ngIf="navigationEvaluating()" class="context-empty" role="status">Checking authorized features…</p>
+        <p *ngIf="navigationEvaluationError()" class="context-empty" role="alert">Some feature permissions could not be verified.</p>
+        <p *ngIf="!navigationEvaluating() && !navigationEvaluationError() && !navigation().length" class="context-empty">No features are authorized for this context.</p>
+      </nav>
+      <div class="sidebar-footer"><span class="status-dot"></span><div><strong>System online</strong><small>Restaurant operations live</small></div></div>
+    </aside>
+    <main class="page-body">
+      <div class="content-area">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <ol>
+            <li *ngFor="let label of breadcrumbs(); let last = last" [attr.aria-current]="last ? 'page' : null">{{ label }}</li>
+          </ol>
+        </nav>
+        <div *ngIf="applicationContext.state() === 'idle' || applicationContext.state() === 'loading'" class="shell-state" role="status" aria-live="polite">
+          Loading your authorized context…
+        </div>
+        <div *ngIf="applicationContext.state() === 'error'" class="shell-state context-error" role="alert">
+          {{ applicationContext.error() || 'This context is not available.' }}
+        </div>
+        <router-outlet *ngIf="applicationContext.state() === 'ready'"></router-outlet>
+      </div>
+    </main>
+  </div>
+</div>

@@ -1,0 +1,113 @@
+<main class="sales-page">
+  <section class="hero-card">
+    <div class="title-block">
+      <p class="eyebrow">Sales Workflow</p>
+      <h1>Manage Sales</h1>
+      <p class="subtitle">Create direct sales, convert inquiries, update status, and add milestones.</p>
+    </div>
+    <button type="button" class="ghost-btn" (click)="goBack()">Back to List</button>
+  </section>
+
+  <p class="alert" *ngIf="message()">{{ message() }}</p>
+
+  <section class="form-card">
+    <h3 class="section-title">Create Sale</h3>
+    <form [formGroup]="form" (ngSubmit)="createSale()" class="form-grid" novalidate>
+      <div class="field">
+        <label for="customer_id">Customer ID <span>*</span></label>
+        <input id="customer_id" type="number" formControlName="customer_id" placeholder="Enter customer id" />
+      </div>
+      <div class="field">
+        <label for="unit_id">Unit ID <span>*</span></label>
+        <input id="unit_id" type="number" formControlName="unit_id" placeholder="Enter unit id" />
+      </div>
+      <div class="field">
+        <label for="sale_price">Sale Price <span>*</span></label>
+        <input id="sale_price" type="number" formControlName="sale_price" placeholder="Enter sale price" />
+      </div>
+      <div class="field">
+        <label for="sale_date">Sale Date <span>*</span></label>
+        <input id="sale_date" type="date" formControlName="sale_date" />
+      </div>
+      <div class="field field-wide">
+        <label for="agent_id">Agent ID</label>
+        <input id="agent_id" type="number" formControlName="agent_id" placeholder="Optional agent id" />
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn-primary">Create Sale</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="form-card">
+    <h3 class="section-title">Create Sale from Inquiry</h3>
+    <form [formGroup]="fromInquiryForm" (ngSubmit)="createFromInquiry()" class="form-grid" novalidate>
+      <div class="field">
+        <label for="inquiry_id">Inquiry ID <span>*</span></label>
+        <input id="inquiry_id" type="number" formControlName="inquiry_id" placeholder="Enter inquiry id" />
+      </div>
+      <div class="field">
+        <label for="inquiry_sale_price">Sale Price <span>*</span></label>
+        <input id="inquiry_sale_price" type="number" formControlName="sale_price" placeholder="Enter sale price" />
+      </div>
+      <div class="field field-wide">
+        <label for="inquiry_sale_date">Sale Date <span>*</span></label>
+        <input id="inquiry_sale_date" type="date" formControlName="sale_date" />
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn-primary">Create from Inquiry</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="form-card">
+    <h3 class="section-title">Update Sale Status</h3>
+    <form [formGroup]="statusForm" (ngSubmit)="updateStatus()" class="form-grid" novalidate>
+      <div class="field">
+        <label for="sale_id_status">Sale ID <span>*</span></label>
+        <input id="sale_id_status" type="number" formControlName="sale_id" placeholder="Enter sale id" />
+      </div>
+      <div class="field">
+        <label for="sale_status">Status <span>*</span></label>
+        <select id="sale_status" formControlName="status">
+          <option value="BOOKED">BOOKED</option>
+          <option value="REGISTERED">REGISTERED</option>
+          <option value="POSSESSION">POSSESSION</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn-primary">Update Status</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="form-card">
+    <h3 class="section-title">Add Milestone</h3>
+    <form [formGroup]="milestoneForm" (ngSubmit)="addMilestone()" class="form-grid" novalidate>
+      <div class="field">
+        <label for="sale_id_milestone">Sale ID <span>*</span></label>
+        <input id="sale_id_milestone" type="number" formControlName="sale_id" placeholder="Enter sale id" />
+      </div>
+      <div class="field">
+        <label for="milestone_type">Milestone Type <span>*</span></label>
+        <select id="milestone_type" formControlName="milestone_type">
+          <option value="BOOKING">BOOKING</option>
+          <option value="REGISTRATION">REGISTRATION</option>
+          <option value="POSSESSION">POSSESSION</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="scheduled_date">Scheduled Date <span>*</span></label>
+        <input id="scheduled_date" type="date" formControlName="scheduled_date" />
+      </div>
+      <div class="field">
+        <label for="milestone_notes">Notes</label>
+        <input id="milestone_notes" type="text" formControlName="notes" placeholder="Add milestone notes" />
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn-primary">Add Milestone</button>
+      </div>
+    </form>
+  </section>
+</main>

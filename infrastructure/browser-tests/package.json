@@ -1,0 +1,14 @@
+{
+  "name": "restaurant-prompt100-browser-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Disposable authenticated browser acceptance for restaurant and outlet administration",
+  "scripts": {
+    "test": "playwright test --config=playwright.config.cjs"
+  },
+  "dependencies": {
+    "@playwright/test": "1.56.1",
+    "bcryptjs": "3.0.3",
+    "pg": "8.23.1"
+  }
+}

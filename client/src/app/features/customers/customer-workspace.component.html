@@ -1,0 +1,136 @@
+<section class="customer-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">CRM</p>
+      <h1>Customers</h1>
+    </div>
+    <button type="button" class="primary-btn">+ Add Customer</button>
+  </header>
+
+  <div class="summary-grid">
+    <article class="summary-card">
+      <label>Total customers</label>
+      <strong>{{ summary().totalCustomers }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Active</label>
+      <strong>{{ summary().activeCustomers }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>New this month</label>
+      <strong>{{ summary().newThisMonth }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Loyalty members</label>
+      <strong>{{ summary().loyaltyMembers }}</strong>
+    </article>
+  </div>
+
+  <div class="toolbar">
+    <div class="filter-group search-box">
+      <label>Search</label>
+      <input type="text" [(ngModel)]="filters.search" placeholder="Search customers..." />
+    </div>
+    <div class="filter-group">
+      <label>Status</label>
+      <select [(ngModel)]="filters.status">
+        <option *ngFor="let status of statusOptions" [value]="status">{{ status === 'All' ? 'All' : status }}</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Loyalty</label>
+      <select [(ngModel)]="filters.loyalty">
+        <option *ngFor="let status of loyaltyOptions" [value]="status">{{ status === 'All' ? 'All' : status }}</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Tier</label>
+      <select [(ngModel)]="filters.tier">
+        <option *ngFor="let tier of tierOptions" [value]="tier">{{ tier === 'All' ? 'All' : tier }}</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="content-grid">
+    <section class="panel list-panel">
+      <div class="panel-header">
+        <h2>Customer list</h2>
+        <span>{{ filteredCustomers().length }} records</span>
+      </div>
+
+      <div class="customer-list">
+        <article class="customer-row" *ngFor="let customer of filteredCustomers(); trackBy: trackByCustomer" (click)="selectCustomer(customer)">
+          <div class="customer-main">
+            <div class="avatar">{{ customer.name.split(' ').map(part => part[0]).join('').slice(0,2) }}</div>
+            <div>
+              <strong>{{ customer.name }}</strong>
+              <small>{{ customer.phone }}</small>
+            </div>
+          </div>
+          <div class="mini-data">
+            <span>{{ customer.totalOrders }} orders</span>
+            <span>{{ customer.loyalty.tier }}</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <aside class="panel profile-panel" *ngIf="selectedCustomer() as customer">
+      <div class="panel-header">
+        <h2>{{ customer.name }}</h2>
+        <span class="badge status-{{ customer.status.toLowerCase() }}">{{ customer.status }}</span>
+      </div>
+
+      <div class="profile-body">
+        <div class="profile-meta">
+          <div>
+            <label>Code</label>
+            <strong>{{ customer.customerCode }}</strong>
+          </div>
+          <div>
+            <label>Tier</label>
+            <strong>{{ customer.loyalty.tier }}</strong>
+          </div>
+        </div>
+
+        <div class="metric-grid">
+          <div><label>Total spend</label><strong>₹{{ customer.totalSpend.toLocaleString('en-IN') }}</strong></div>
+          <div><label>Avg order</label><strong>₹{{ customer.averageOrderValue.toLocaleString('en-IN') }}</strong></div>
+          <div><label>Points</label><strong>{{ customer.loyalty.pointsBalance }}</strong></div>
+          <div><label>Last visit</label><strong>{{ customer.lastVisit }}</strong></div>
+        </div>
+
+        <div class="section-block">
+          <h3>Segment</h3>
+          <span class="chip">{{ getSegment(customer) }}</span>
+        </div>
+
+        <div class="section-block">
+          <h3>Communication</h3>
+          <div class="check-row">
+            <span>SMS</span><strong>{{ customer.communicationPreferences.sms ? 'On' : 'Off' }}</strong>
+          </div>
+          <div class="check-row">
+            <span>Email</span><strong>{{ customer.communicationPreferences.email ? 'On' : 'Off' }}</strong>
+          </div>
+          <div class="check-row">
+            <span>WhatsApp</span><strong>{{ customer.communicationPreferences.whatsapp ? 'On' : 'Off' }}</strong>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h3>Loyalty activity</h3>
+          <div class="activity-list">
+            <div class="activity-item" *ngFor="let tx of getCustomerLoyalty(customer.id).slice(0, 3)">
+              <div>
+                <strong>{{ tx.reference }}</strong>
+                <small>{{ tx.date }}</small>
+              </div>
+              <span>{{ tx.points > 0 ? '+' : '' }}{{ tx.points }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>

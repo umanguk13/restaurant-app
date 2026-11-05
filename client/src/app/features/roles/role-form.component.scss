@@ -1,0 +1,19 @@
+@use '../projects/project-form.component.scss' as *;
+.form-page { --primary: #1f6feb; }
+textarea { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font: 500 1rem/1.25 'Trebuchet MS', 'Segoe UI', sans-serif; resize: vertical; }
+
+.access-help { color: #64748b; font-size: 0.9rem; }
+.permissions-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.permissions-table { width: 100%; min-width: 680px; border-collapse: collapse; }
+.permissions-table th, .permissions-table td { padding: 12px 14px; border-bottom: 1px solid #e5edf5; text-align: center; color: #334155; }
+.permissions-table th:first-child, .permissions-table td:first-child { text-align: left; }
+.permissions-table th { color: #1f2937; font-size: 0.86rem; }
+.permissions-table tr:last-child td { border-bottom: 0; }
+.toggle-cell { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.toggle-cell input { position: absolute; opacity: 0; pointer-events: none; }
+.switch { width: 36px; height: 20px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background 0.2s ease; }
+.switch::after { content: ''; position: absolute; width: 16px; height: 16px; top: 2px; left: 2px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 25%); transition: transform 0.2s ease; }
+.toggle-cell input:checked + .switch { background: #2563eb; }
+.toggle-cell input:checked + .switch::after { transform: translateX(16px); }
+.not-available { color: #cbd5e1; }
+.empty-row { text-align: center !important; color: #64748b !important; }

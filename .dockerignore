@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+**/node_modules
+dist
+.tmp
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.pem
+*.key
+secrets/
+npm-debug.log*
+coverage

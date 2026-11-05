@@ -1,0 +1,280 @@
+<main class="payments-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Finance</p>
+      <h1>Payments</h1>
+      <p class="subheading">Canonical payment and manual refund records for the selected restaurant context.</p>
+    </div>
+    <nav class="workspace-tabs" aria-label="Payments workspace">
+      <a routerLink="/payments" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Payments</a>
+      <a *ngIf="canReadRefunds()" routerLink="/payments/refunds" routerLinkActive="active">Refunds</a>
+    </nav>
+  </header>
+
+  <ng-container [ngSwitch]="view">
+    <section *ngSwitchCase="'payments'" class="panel">
+      <div class="section-heading">
+        <div>
+          <h2>Payment records</h2>
+          <p>List results and page boundaries are provided by the Payments API.</p>
+        </div>
+      </div>
+
+      <form class="filters" (ngSubmit)="applyFilters()">
+        <label>
+          Search
+          <input
+            type="search"
+            [ngModel]="searchDraft()"
+            (ngModelChange)="searchDraft.set($event)"
+            name="payment-search"
+            placeholder="Payment number or reference">
+        </label>
+        <label>
+          Status
+          <select [ngModel]="paymentStatusFilter()" (ngModelChange)="setPaymentStatus($event)" name="payment-status">
+            <option value="">All statuses</option>
+            <option *ngFor="let status of paymentStatuses" [value]="status">{{ status }}</option>
+          </select>
+        </label>
+        <label>
+          Method
+          <select [ngModel]="paymentMethodFilter()" (ngModelChange)="setPaymentMethod($event)" name="payment-method">
+            <option value="">All methods</option>
+            <option *ngFor="let method of paymentMethods" [value]="method">{{ method }}</option>
+          </select>
+        </label>
+        <button type="submit" [disabled]="listState() === 'loading'">Search</button>
+      </form>
+
+      <div *ngIf="listState() === 'loading'" class="state-message" role="status">Loading payments…</div>
+      <div *ngIf="listState() === 'error' || listState() === 'forbidden' || listState() === 'unauthorized'" class="state-message state-error" role="alert">
+        <strong>{{ listState() === 'forbidden' ? 'Permission required' : listState() === 'unauthorized' ? 'Sign-in required' : 'Payments could not be loaded' }}</strong>
+        <span>{{ listError() }}</span>
+        <button *ngIf="listState() !== 'unauthorized'" type="button" (click)="retry()">Retry</button>
+      </div>
+
+      <ng-container *ngIf="listState() === 'ready'">
+        <div *ngIf="payments().length === 0" class="empty-state">
+          <h3>No payments found</h3>
+          <p>Try changing the filters or check again after a payment has been recorded.</p>
+        </div>
+        <div *ngIf="payments().length > 0" class="record-list">
+          <a class="record-row payment-row" *ngFor="let payment of payments()" [routerLink]="['/payments', payment.id]">
+            <span>
+              <strong>{{ payment.paymentNumber }}</strong>
+              <small>Order ID · {{ payment.orderId }}</small>
+            </span>
+            <span>{{ payment.paymentMethod }}</span>
+            <span class="status-badge" [ngClass]="statusClass(payment.status)">{{ payment.status }}</span>
+            <span class="amount">{{ formatAmount(payment.totalAmount, payment.currency) }}</span>
+            <small>{{ payment.createdAt | date:'medium' }}</small>
+          </a>
+        </div>
+        <div class="pagination" *ngIf="pagination().total > 0">
+          <span>{{ pagination().total }} records · page {{ pagination().page }} of {{ pagination().totalPages }}</span>
+          <div>
+            <button type="button" (click)="previousPage()" [disabled]="pagination().page <= 1">Previous</button>
+            <button type="button" (click)="nextPage()" [disabled]="pagination().page >= pagination().totalPages">Next</button>
+          </div>
+        </div>
+      </ng-container>
+    </section>
+
+    <section *ngSwitchCase="'payment-detail'" class="panel">
+      <button type="button" class="back-link" (click)="returnToList()">← Payments</button>
+      <div *ngIf="detailState() === 'loading'" class="state-message" role="status">Loading payment details…</div>
+      <div *ngIf="detailState() === 'error' || detailState() === 'forbidden' || detailState() === 'unauthorized'" class="state-message state-error" role="alert">
+        <strong>{{ detailState() === 'forbidden' ? 'Permission required' : detailState() === 'unauthorized' ? 'Sign-in required' : 'Payment details could not be loaded' }}</strong>
+        <span>{{ detailError() }}</span>
+        <button *ngIf="detailState() !== 'unauthorized'" type="button" (click)="retry()">Retry</button>
+      </div>
+
+      <ng-container *ngIf="detailState() === 'ready' && paymentDetail() as detail">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Payment detail</p>
+            <h2>{{ detail.payment.paymentNumber }}</h2>
+          </div>
+          <span class="status-badge" [ngClass]="statusClass(detail.payment.status)">{{ detail.payment.status }}</span>
+        </div>
+        <dl class="detail-grid">
+          <div><dt>Order ID</dt><dd>{{ detail.payment.orderId }}</dd></div>
+          <div><dt>Payment method</dt><dd>{{ detail.payment.paymentMethod }}</dd></div>
+          <div><dt>Original payment amount</dt><dd>{{ formatAmount(detail.payment.amount, detail.payment.currency) }}</dd></div>
+          <div><dt>Tip</dt><dd>{{ formatAmount(detail.payment.tipAmount, detail.payment.currency) }}</dd></div>
+          <div><dt>Total amount</dt><dd>{{ formatAmount(detail.payment.totalAmount, detail.payment.currency) }}</dd></div>
+          <div><dt>Received amount</dt><dd>{{ formatAmount(detail.payment.receivedAmount, detail.payment.currency) }}</dd></div>
+          <div><dt>Change</dt><dd>{{ formatAmount(detail.payment.changeAmount, detail.payment.currency) }}</dd></div>
+          <div><dt>Created</dt><dd>{{ detail.payment.createdAt | date:'medium' }}</dd></div>
+          <div *ngIf="detail.payment.processedAt"><dt>Payment processed timestamp</dt><dd>{{ detail.payment.processedAt | date:'medium' }}</dd></div>
+          <div *ngIf="detail.payment.reference"><dt>Recorded reference</dt><dd>{{ detail.payment.reference }}</dd></div>
+          <div *ngIf="detail.payment.notes"><dt>Notes</dt><dd>{{ detail.payment.notes }}</dd></div>
+        </dl>
+
+        <section class="subsection" *ngIf="canReadRefunds()">
+          <div class="section-heading">
+            <div>
+              <h3>Associated refunds</h3>
+              <p>Refund amounts and states are the persisted records; pending is not proof of money returned.</p>
+            </div>
+          </div>
+          <p *ngIf="detail.refunds.length === 0" class="muted">No refunds are associated with this payment.</p>
+          <div class="record-list compact-list" *ngIf="detail.refunds.length > 0">
+            <a class="record-row refund-row" *ngFor="let refund of detail.refunds" [routerLink]="['/payments/refunds', refund.id]">
+              <span><strong>{{ refund.refundNumber }}</strong><small>{{ refund.reason }}</small></span>
+              <span class="status-badge" [ngClass]="statusClass(refund.status)">{{ refund.status }}</span>
+              <span class="amount">{{ formatAmount(refund.amount, detail.payment.currency) }}</span>
+              <small>{{ refund.createdAt | date:'medium' }}</small>
+            </a>
+          </div>
+          <div class="pagination compact-pagination" *ngIf="detail.refundsPagination.total > 0">
+            <span>{{ detail.refundsPagination.total }} refunds · page {{ detail.refundsPagination.page }} of {{ detail.refundsPagination.totalPages }}</span>
+            <div>
+              <button type="button" (click)="previousPaymentRefundPage()" [disabled]="detail.refundsPagination.page <= 1">Previous</button>
+              <button type="button" (click)="nextPaymentRefundPage()" [disabled]="detail.refundsPagination.page >= detail.refundsPagination.totalPages">Next</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="subsection">
+          <h3>Payment status history</h3>
+          <p *ngIf="detail.history.length === 0" class="muted">No payment status changes are recorded.</p>
+          <ol class="history-list" *ngIf="detail.history.length > 0">
+            <li *ngFor="let entry of detail.history">
+              <strong>{{ entry.previousStatus || 'Created' }} → {{ entry.newStatus }}</strong>
+              <span>{{ entry.createdAt | date:'medium' }}</span>
+              <small *ngIf="entry.reason">{{ entry.reason }}</small>
+            </li>
+          </ol>
+        </section>
+      </ng-container>
+    </section>
+
+    <section *ngSwitchCase="'refunds'" class="panel">
+      <div class="section-heading">
+        <div>
+          <h2>Refund records</h2>
+          <p>A pending refund is recorded for manual handling; it is not confirmed as returned to the customer.</p>
+        </div>
+      </div>
+      <form class="filters" (ngSubmit)="applyFilters()">
+        <label>
+          Search
+          <input
+            type="search"
+            [ngModel]="searchDraft()"
+            (ngModelChange)="searchDraft.set($event)"
+            name="refund-search"
+            placeholder="Refund number or reason">
+        </label>
+        <label>
+          Status
+          <select [ngModel]="refundStatusFilter()" (ngModelChange)="setRefundStatus($event)" name="refund-status">
+            <option value="">All statuses</option>
+            <option *ngFor="let status of refundStatuses" [value]="status">{{ status }}</option>
+          </select>
+        </label>
+        <button type="submit" [disabled]="listState() === 'loading'">Search</button>
+      </form>
+
+      <div *ngIf="listState() === 'loading'" class="state-message" role="status">Loading refunds…</div>
+      <div *ngIf="listState() === 'error' || listState() === 'forbidden' || listState() === 'unauthorized'" class="state-message state-error" role="alert">
+        <strong>{{ listState() === 'forbidden' ? 'Permission required' : listState() === 'unauthorized' ? 'Sign-in required' : 'Refunds could not be loaded' }}</strong>
+        <span>{{ listError() }}</span>
+        <button *ngIf="listState() !== 'unauthorized'" type="button" (click)="retry()">Retry</button>
+      </div>
+      <ng-container *ngIf="listState() === 'ready'">
+        <div *ngIf="refunds().length === 0" class="empty-state">
+          <h3>No refunds found</h3>
+          <p>Refunds recorded for this context will appear here.</p>
+        </div>
+        <div *ngIf="refunds().length > 0" class="record-list">
+          <a class="record-row refund-row" *ngFor="let refund of refunds()" [routerLink]="['/payments/refunds', refund.id]">
+            <span>
+              <strong>{{ refund.refundNumber }}</strong>
+              <small>Payment ID · {{ refund.paymentId }} · Order ID · {{ refund.orderId }}</small>
+            </span>
+            <span class="status-badge" [ngClass]="statusClass(refund.status)">{{ refund.status }}</span>
+            <span class="amount">{{ formatAmount(refund.amount) }}</span>
+            <small>{{ refund.createdAt | date:'medium' }}</small>
+          </a>
+        </div>
+        <div class="pagination" *ngIf="pagination().total > 0">
+          <span>{{ pagination().total }} records · page {{ pagination().page }} of {{ pagination().totalPages }}</span>
+          <div>
+            <button type="button" (click)="previousPage()" [disabled]="pagination().page <= 1">Previous</button>
+            <button type="button" (click)="nextPage()" [disabled]="pagination().page >= pagination().totalPages">Next</button>
+          </div>
+        </div>
+      </ng-container>
+    </section>
+
+    <section *ngSwitchCase="'refund-detail'" class="panel">
+      <button type="button" class="back-link" (click)="returnToList()">← Refunds</button>
+      <div *ngIf="detailState() === 'loading'" class="state-message" role="status">Loading refund details…</div>
+      <div *ngIf="detailState() === 'error' || detailState() === 'forbidden' || detailState() === 'unauthorized'" class="state-message state-error" role="alert">
+        <strong>{{ detailState() === 'forbidden' ? 'Permission required' : detailState() === 'unauthorized' ? 'Sign-in required' : 'Refund details could not be loaded' }}</strong>
+        <span>{{ detailError() }}</span>
+        <button *ngIf="detailState() !== 'unauthorized'" type="button" (click)="retry()">Retry</button>
+      </div>
+
+      <ng-container *ngIf="detailState() === 'ready' && refundDetail() as detail">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Refund detail</p>
+            <h2>{{ detail.refund.refundNumber }}</h2>
+          </div>
+          <span class="status-badge" [ngClass]="statusClass(detail.refund.status)">{{ detail.refund.status }}</span>
+        </div>
+
+        <div *ngIf="detail.refund.status === 'PENDING'" class="manual-notice" role="note">
+          Pending means this manual refund has been recorded. It does not confirm that money has been returned to the customer.
+        </div>
+        <div *ngIf="detail.refund.status === 'PROCESSED'" class="manual-notice" role="note">
+          Manual refund marked processed in this application. No payment provider confirms a monetary return.
+        </div>
+        <div *ngIf="actionMessage()" class="action-message" role="status">{{ actionMessage() }}</div>
+        <div *ngIf="actionError()" class="state-message state-error" role="alert">{{ actionError() }}</div>
+
+        <dl class="detail-grid">
+          <div><dt>Payment ID</dt><dd><a *ngIf="detail.payment as payment; else plainPaymentId" [routerLink]="['/payments', payment.id]">{{ payment.paymentNumber }}</a><ng-template #plainPaymentId>{{ detail.refund.paymentId }}</ng-template></dd></div>
+          <div><dt>Order ID</dt><dd>{{ detail.refund.orderId }}</dd></div>
+          <div><dt>Amount</dt><dd>{{ formatAmount(detail.refund.amount, detail.payment?.currency) }}</dd></div>
+          <div><dt>Reason</dt><dd>{{ detail.refund.reason }}</dd></div>
+          <div><dt>Created</dt><dd>{{ detail.refund.createdAt | date:'medium' }}</dd></div>
+          <div *ngIf="detail.refund.processedAt"><dt>Processed timestamp</dt><dd>{{ detail.refund.processedAt | date:'medium' }}</dd></div>
+          <div *ngIf="detail.refund.reference"><dt>Recorded reference</dt><dd>{{ detail.refund.reference }}</dd></div>
+          <div *ngIf="detail.payment"><dt>Payment status</dt><dd>{{ detail.payment.status }}</dd></div>
+          <div *ngIf="detail.payment"><dt>Original payment amount</dt><dd>{{ formatAmount(detail.payment.totalAmount, detail.payment.currency) }}</dd></div>
+        </dl>
+
+        <div *ngIf="canProcessSelectedRefund()" class="process-action">
+          <button type="button" (click)="requestProcessConfirmation()" [disabled]="processPending()">Mark manual refund processed</button>
+          <p>Use only after the required manual action has been completed outside this application.</p>
+        </div>
+        <div *ngIf="processConfirmationVisible()" class="confirmation-panel" role="group" aria-label="Confirm manual refund processing">
+          <strong>Confirm manual processing</strong>
+          <p>Record {{ formatAmount(detail.refund.amount, detail.payment?.currency) }} as processed for refund {{ detail.refund.refundNumber }}. This records the local/manual operation only; it does not contact a provider or verify a monetary return.</p>
+          <div>
+            <button type="button" (click)="processRefund()" [disabled]="processPending()">Confirm and record</button>
+            <button type="button" class="secondary-button" (click)="cancelProcessConfirmation()" [disabled]="processPending()">Keep pending</button>
+          </div>
+        </div>
+        <p *ngIf="detail.refund.status !== 'PENDING'" class="muted">This refund is terminal and cannot be processed again.</p>
+        <p *ngIf="detail.refund.status === 'PENDING' && !canProcessSelectedRefund()" class="muted">Refund processing is not available for this account or context.</p>
+
+        <section class="subsection" *ngIf="detail.paymentHistory.length > 0">
+          <h3>Related payment status history</h3>
+          <ol class="history-list">
+            <li *ngFor="let entry of detail.paymentHistory">
+              <strong>{{ entry.previousStatus || 'Created' }} → {{ entry.newStatus }}</strong>
+              <span>{{ entry.createdAt | date:'medium' }}</span>
+              <small *ngIf="entry.reason">{{ entry.reason }}</small>
+            </li>
+          </ol>
+        </section>
+      </ng-container>
+    </section>
+  </ng-container>
+</main>

@@ -1,0 +1,110 @@
+<section class="replenishment-workspace">
+  <header class="replenishment-header">
+    <div>
+      <h2>{{ mode === 'alerts' ? 'Stock alerts' : 'Replenishment settings' }}</h2>
+      <p *ngIf="mode === 'alerts'">Backend-evaluated outlet stock thresholds and deterministic replenishment suggestions.</p>
+      <p *ngIf="mode === 'settings'">Outlet-specific reorder thresholds. Available stock is read-only.</p>
+    </div>
+    <button type="button" class="secondary-btn" (click)="refresh()">Refresh</button>
+  </header>
+
+  <p class="state-message" *ngIf="state() === 'loading'">Loading replenishment data...</p>
+  <p class="state-message" *ngIf="state() === 'context-required'">Select an authorized restaurant and outlet.</p>
+  <p class="state-message error" role="alert" *ngIf="state() === 'unauthorized'">{{ error() }}</p>
+  <p class="state-message error" role="alert" *ngIf="state() === 'error'">{{ error() }}</p>
+
+  <ng-container *ngIf="mode === 'alerts'">
+    <form class="filter-bar" (ngSubmit)="applyFilters()">
+      <label>
+        Search
+        <input name="alertSearch" type="search" maxlength="120" placeholder="Item or SKU"
+          [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      </label>
+      <label>
+        Status
+        <select name="alertStatus" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+          <option value="LOW">Low only</option>
+          <option value="NORMAL">Normal</option>
+          <option value="ALL">All enabled settings</option>
+        </select>
+      </label>
+      <button type="submit" class="primary-btn">Apply filters</button>
+    </form>
+    <p class="state-message" *ngIf="state() === 'empty' && statusFilter() === 'LOW'">No items currently require replenishment.</p>
+    <p class="state-message" *ngIf="state() === 'empty' && statusFilter() !== 'LOW'">No enabled reorder settings match these filters.</p>
+    <div class="table-wrapper" *ngIf="state() === 'ready'">
+      <table>
+        <thead><tr><th>Item</th><th>Outlet</th><th>Available</th><th>Reorder point</th><th>Suggested replenishment</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let alert of alerts()">
+            <td><strong>{{ alert.itemName }}</strong><small>{{ alert.sku }} · {{ alert.unit }}</small></td>
+            <td>{{ alert.outletName }}</td>
+            <td>{{ alert.availableStock }} {{ alert.unit }}</td>
+            <td>{{ alert.reorderPoint }} {{ alert.unit }}</td>
+            <td>{{ alert.recommendedReplenishmentQuantity ?? '—' }}<span *ngIf="alert.recommendedReplenishmentQuantity !== null"> {{ alert.unit }}</span></td>
+            <td><span class="status-badge" [class.low]="alert.status === 'LOW'" [class.normal]="alert.status === 'NORMAL'">{{ alert.status }}</span></td>
+            <td>
+              <button *ngIf="alert.status === 'LOW' && alert.recommendedReplenishmentQuantity !== null"
+                type="button" class="inline-action" (click)="createPurchaseOrder(alert)">Create Purchase Order</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+
+  <ng-container *ngIf="mode === 'settings'">
+    <p class="state-message" *ngIf="state() === 'empty'">No active inventory items are available in this outlet.</p>
+    <p class="state-message success" role="status" *ngIf="saveSuccess()">{{ saveSuccess() }}</p>
+    <div class="table-wrapper" *ngIf="state() === 'ready'">
+      <table>
+        <thead><tr><th>Item</th><th>Available stock</th><th>Reorder point</th><th>Reorder quantity</th><th>Maximum stock</th><th>Enabled</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let config of configurations()">
+            <td><strong>{{ config.itemName }}</strong><small>{{ config.sku }} · {{ config.unit }}</small></td>
+            <td>{{ config.availableStock }} {{ config.unit }}</td>
+            <td>{{ config.reorderPoint ?? 'Not configured' }}</td>
+            <td>{{ config.reorderQuantity ?? '—' }}</td>
+            <td>{{ config.maximumStockLevel ?? '—' }}</td>
+            <td>{{ config.id ? (config.enabled ? 'Yes' : 'No') : '—' }}</td>
+            <td><button *ngIf="canManage()" type="button" class="inline-action" (click)="selectConfiguration(config)">Configure</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="helper-text" *ngIf="state() === 'ready' && !canManage()">You have read-only access to replenishment settings.</p>
+
+    <form class="configuration-form" *ngIf="selected() as config" (ngSubmit)="saveConfiguration()">
+      <div>
+        <h3>{{ config.itemName }} · {{ config.outletName }}</h3>
+        <p>Current available stock: <strong>{{ config.availableStock }} {{ config.unit }}</strong></p>
+      </div>
+      <label>Reorder point
+        <input name="reorderPoint" type="number" min="0" step="0.000001" required
+          [ngModel]="reorderPoint()" (ngModelChange)="setReorderPoint($event)" />
+      </label>
+      <label>Reorder quantity
+        <input name="reorderQuantity" type="number" min="0.000001" step="0.000001" required
+          [ngModel]="reorderQuantity()" (ngModelChange)="setReorderQuantity($event)" />
+      </label>
+      <label>Maximum stock level (optional)
+        <input name="maximumStockLevel" type="number" min="0" step="0.000001"
+          [ngModel]="maximumStockLevel()" (ngModelChange)="setMaximumStockLevel($event)" />
+      </label>
+      <label class="enabled-option"><input name="enabled" type="checkbox" [ngModel]="enabled()" (ngModelChange)="enabled.set($event)" /> Enabled</label>
+      <p class="state-message error" role="alert" *ngIf="saveError()">{{ saveError() }}</p>
+      <div class="form-actions">
+        <button type="button" class="secondary-btn" (click)="selected.set(null)">Cancel</button>
+        <button type="submit" class="primary-btn" [disabled]="saving() || !canManage()">{{ saving() ? 'Saving...' : 'Save configuration' }}</button>
+      </div>
+    </form>
+  </ng-container>
+
+  <nav class="pagination" *ngIf="state() === 'ready' || state() === 'empty'" aria-label="Replenishment pages">
+    <span>{{ total() }} items · Page {{ page() }} of {{ totalPages() }}</span>
+    <div>
+      <button type="button" class="secondary-btn" [disabled]="page() <= 1" (click)="changePage(page() - 1)">Previous</button>
+      <button type="button" class="secondary-btn" [disabled]="page() >= totalPages()" (click)="changePage(page() + 1)">Next</button>
+    </div>
+  </nav>
+</section>

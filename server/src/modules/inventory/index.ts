@@ -1,0 +1,1 @@
+export { createInventoryRouter } from './presentation/routes';

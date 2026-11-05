@@ -1,0 +1,206 @@
+<main class="menu-crud-page">
+  <section class="hero-card">
+    <div>
+      <p class="eyebrow">Restaurant catalog</p>
+      <h1>{{ title() }}</h1>
+      <p class="subtitle">{{ description() }}</p>
+    </div>
+    <div class="hero-actions">
+      <button *ngIf="routeMode() !== 'list'" type="button" class="ghost-btn" (click)="router.navigateByUrl('/menu')">Back to Catalog</button>
+      <button *ngIf="routeMode() === 'list' && activeTab() === 'items' && menus().length" type="button" class="primary-btn" (click)="openCreate()">+ New Item</button>
+    </div>
+  </section>
+
+  <div *ngIf="requestError()" class="notice error-notice" role="alert">{{ requestError() }}</div>
+  <div *ngIf="successMessage()" class="notice success-notice" role="status">{{ successMessage() }}</div>
+
+  <ng-container *ngIf="routeMode() === 'list'">
+    <section *ngIf="!tenantContext().restaurantId" class="panel context-panel">
+      <h2>Select a restaurant</h2>
+      <p>Choose an authorized restaurant context before viewing or changing its catalog.</p>
+    </section>
+
+    <section *ngIf="tenantContext().outletId" class="panel context-panel">
+      <h2>Restaurant-wide catalog access required</h2>
+      <p>Central catalog edits are restaurant-scoped. Switch to restaurant-wide context; outlet-level controls are not included in this stage.</p>
+    </section>
+
+    <p *ngIf="menusLoading()" class="panel state-message" role="status">Loading restaurant menus...</p>
+    <section *ngIf="tenantContext().restaurantId && !tenantContext().outletId && menusLoaded() && !menus().length && !loading()" class="panel empty-menu-panel">
+      <h2>No menu has been created for this restaurant</h2>
+      <p>Create a default menu to begin adding persistent categories and items.</p>
+      <button type="button" class="primary-btn" (click)="createDefaultMenu()">Create Main Menu</button>
+    </section>
+
+    <ng-container *ngIf="menus().length">
+      <section class="summary-grid">
+        <article class="summary-card"><label>Items in selected menu</label><strong>{{ summary().totalItems }}</strong></article>
+        <article class="summary-card"><label>Active on this page</label><strong>{{ summary().activeItems }}</strong></article>
+        <article class="summary-card"><label>Categories loaded</label><strong>{{ summary().categories }}</strong></article>
+        <article class="summary-card"><label>Selected menu</label><strong class="menu-name">{{ menus().find(menu => menu.id === selectedMenuId())?.name }}</strong></article>
+      </section>
+
+      <nav class="tab-nav" aria-label="Catalog administration sections">
+        <button type="button" class="tab" [class.active]="activeTab() === 'items'" (click)="activeTab.set('items')">Items</button>
+        <button type="button" class="tab" [class.active]="activeTab() === 'categories'" (click)="activeTab.set('categories')">Categories</button>
+      </nav>
+
+      <section class="panel menu-selector">
+        <label for="menuId">Menu</label>
+        <select id="menuId" [value]="selectedMenuId() ?? ''" (change)="onMenuChange($event)">
+          <option *ngFor="let menu of menus()" [value]="menu.id">{{ menu.name }}{{ menu.isDefault ? ' (default)' : '' }}</option>
+        </select>
+      </section>
+
+      <ng-container *ngIf="activeTab() === 'items'">
+        <section class="toolbar">
+          <div class="filter-group search-box">
+            <label for="itemSearch">Search items</label>
+            <input id="itemSearch" type="search" [ngModel]="searchTerm()" (ngModelChange)="searchItems($event)" placeholder="Search name, SKU, or description" />
+          </div>
+        </section>
+
+        <section class="panel list-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Menu items</h2>
+              <p>Persistent restaurant-owned records; prices are stored separately and shown only when configured.</p>
+            </div>
+            <button type="button" class="primary-btn" (click)="openCreate()">Create Item</button>
+          </div>
+
+          <p *ngIf="loading()" class="state-message" role="status">Loading catalog items...</p>
+          <div class="table-wrapper" *ngIf="!loading()">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name / SKU</th>
+                  <th>Category</th>
+                  <th>Type</th>
+                  <th>Common price</th>
+                  <th>Availability</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let item of items()">
+                  <td><strong>{{ item.name }}</strong><small>{{ item.sku }}</small></td>
+                  <td>{{ item.categoryName }}</td>
+                  <td>{{ item.itemType }}</td>
+                  <td>{{ formatPrice(item) }}</td>
+                  <td>{{ item.isAvailable ? 'Available' : 'Unavailable' }}</td>
+                  <td><span class="status-badge" [ngClass]="item.status === 'ACTIVE' ? 'active' : 'inactive'">{{ item.status }}</span></td>
+                  <td class="row-actions">
+                    <button type="button" class="inline-btn" (click)="openDetail(item)">View</button>
+                    <button type="button" class="inline-btn" (click)="openEdit(item)">Edit</button>
+                    <button type="button" class="inline-btn" (click)="toggleItemStatus(item)">{{ item.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}</button>
+                  </td>
+                </tr>
+                <tr *ngIf="!items().length">
+                  <td colspan="7" class="empty-row">{{ searchTerm() ? 'No items match this search.' : 'No items are in this menu yet.' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination-controls" *ngIf="pagination().totalPages > 1">
+            <span>Page {{ pagination().page }} of {{ pagination().totalPages }} · {{ pagination().total }} items</span>
+            <div>
+              <button type="button" class="secondary-btn" [disabled]="pagination().page <= 1 || loading()" (click)="changePage(pagination().page - 1)">Previous</button>
+              <button type="button" class="secondary-btn" [disabled]="pagination().page >= pagination().totalPages || loading()" (click)="changePage(pagination().page + 1)">Next</button>
+            </div>
+          </div>
+        </section>
+      </ng-container>
+
+      <ng-container *ngIf="activeTab() === 'categories'">
+        <section class="panel list-panel">
+          <div class="panel-header">
+            <div><h2>Categories</h2><p>Categories and subcategories belong to the selected menu.</p></div>
+            <button type="button" class="primary-btn" (click)="newCategory()">Create Category</button>
+          </div>
+
+          <form *ngIf="showCategoryForm()" [formGroup]="categoryForm" (ngSubmit)="saveCategory()" class="form-grid" novalidate>
+            <div class="field"><label for="categoryName">Name <span>*</span></label><input id="categoryName" formControlName="name" /></div>
+            <div class="field"><label for="categoryCode">Code <span>*</span></label><input id="categoryCode" formControlName="code" /></div>
+            <div class="field"><label for="categoryStatus">Status</label><select id="categoryStatus" formControlName="status"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="DRAFT">Draft</option><option value="ARCHIVED">Archived</option></select></div>
+            <div class="field field-wide"><label for="categoryDescription">Description</label><textarea id="categoryDescription" formControlName="description" rows="2"></textarea></div>
+            <div class="actions">
+              <button type="button" class="btn-secondary" (click)="cancelCategory()">Cancel</button>
+              <button type="submit" class="btn-primary" [disabled]="categorySaving()">{{ categorySaving() ? 'Saving…' : categoryToEdit() ? 'Save Category' : 'Create Category' }}</button>
+            </div>
+          </form>
+
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>Name</th><th>Code</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let category of categories()">
+                  <td><strong>{{ category.name }}</strong><small>{{ categoryItemCount(category.id) }} items on this page</small></td>
+                  <td>{{ category.code }}</td>
+                  <td>{{ category.description || 'Not provided' }}</td>
+                  <td><span class="status-badge" [ngClass]="category.status === 'ACTIVE' ? 'active' : 'inactive'">{{ category.status }}</span></td>
+                  <td><button type="button" class="inline-btn" (click)="editCategory(category)">Edit</button></td>
+                </tr>
+                <tr *ngIf="!categories().length"><td colspan="5" class="empty-row">No categories are in this menu yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </ng-container>
+    </ng-container>
+  </ng-container>
+
+  <section *ngIf="routeMode() === 'detail' && selectedItem() as item" class="panel detail-panel">
+    <div class="panel-header">
+      <div><h2>{{ item.name }}</h2><p>{{ item.categoryName }} · {{ item.sku }}</p></div>
+      <span class="status-badge" [ngClass]="item.status === 'ACTIVE' ? 'active' : 'inactive'">{{ item.status }}</span>
+    </div>
+    <div class="detail-grid">
+      <div><label>Price</label><strong>{{ formatPrice(item) }}</strong></div>
+      <div><label>Type</label><strong>{{ item.itemType }}</strong></div>
+      <div><label>Availability</label><strong>{{ item.isAvailable ? 'Available' : 'Unavailable' }}</strong></div>
+      <div><label>Tax category</label><strong>{{ taxCategories().find(tax => tax.id === item.taxCategoryId)?.name || 'Not configured' }}</strong></div>
+      <div><label>Vegetarian / vegan</label><strong>{{ item.isVegetarian ? 'Vegetarian' : 'Not marked vegetarian' }} · {{ item.isVegan ? 'Vegan' : 'Not marked vegan' }}</strong></div>
+      <div><label>Description</label><strong>{{ item.description || 'Not provided' }}</strong></div>
+    </div>
+    <div class="detail-actions">
+      <button type="button" class="secondary-btn" (click)="openEdit(item)">Edit</button>
+      <button type="button" class="secondary-btn" (click)="toggleAvailability(item)">{{ item.isAvailable ? 'Mark unavailable' : 'Mark available' }}</button>
+    </div>
+  </section>
+
+  <p *ngIf="itemLoading()" class="panel state-message" role="status">Loading saved catalog item...</p>
+  <section *ngIf="(isCreate() || isEdit()) && !itemNotFound() && !itemLoading()" class="form-card">
+    <form [formGroup]="itemForm" (ngSubmit)="saveItem()" class="form-grid" novalidate>
+      <div class="field"><label for="itemName">Item name <span>*</span></label><input id="itemName" formControlName="name" /></div>
+      <div class="field"><label for="itemSku">SKU / product code <span>*</span></label><input id="itemSku" formControlName="sku" /></div>
+      <div class="field"><label for="itemCategory">Category <span>*</span></label>
+        <select id="itemCategory" formControlName="categoryId"><option value="">Select category</option><option *ngFor="let category of categories()" [value]="category.id">{{ category.name }}</option></select>
+      </div>
+      <div class="field field-wide"><label for="itemDescription">Description</label><textarea id="itemDescription" formControlName="description" rows="3"></textarea></div>
+      <div class="field"><label for="itemType">Product type</label><select id="itemType" formControlName="itemType"><option value="FOOD">Food</option><option value="BEVERAGE">Beverage</option><option value="COMBO">Combo</option><option value="ADDON">Add-on</option><option value="OTHER">Other</option></select></div>
+      <div class="field"><label for="itemStatus">Status</label><select id="itemStatus" formControlName="status"><option value="DRAFT">Draft</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="ARCHIVED">Archived</option></select></div>
+      <div class="field"><label for="basePrice">Common price <span>*</span></label><input id="basePrice" type="number" step="0.01" min="0" formControlName="basePrice" /><small>Restaurant currency: {{ tenantContext().restaurantId ? (restaurantCurrency() || 'not configured') : 'not selected' }}</small></div>
+      <div class="field"><label for="taxCategory">Tax category</label><select id="taxCategory" formControlName="taxCategoryId"><option value="">Not configured</option><option *ngFor="let tax of taxCategories()" [value]="tax.id">{{ tax.name }} ({{ tax.rate }}%)</option></select></div>
+      <label class="checkbox-field"><input type="checkbox" formControlName="isAvailable" /> Generally available</label>
+      <label class="checkbox-field"><input type="checkbox" formControlName="isVegetarian" /> Vegetarian</label>
+      <label class="checkbox-field"><input type="checkbox" formControlName="isVegan" /> Vegan</label>
+      <div class="actions">
+        <button type="button" class="btn-secondary" (click)="router.navigateByUrl('/menu')">Cancel</button>
+        <button type="submit" class="btn-primary" [disabled]="saving() || !categories().length">{{ saving() ? 'Saving…' : isCreate() ? 'Create Item and Price' : 'Save Item and Price' }}</button>
+      </div>
+    </form>
+    <div *ngIf="persistedItemId()" class="partial-save-actions">
+      <p>The item exists, but its common price still needs attention.</p>
+      <button type="button" class="secondary-btn" (click)="continueEditingSavedItem()">Continue editing saved item</button>
+    </div>
+  </section>
+
+  <section *ngIf="itemNotFound()" class="panel detail-panel">
+    <h2>Menu item unavailable</h2>
+    <p>The item could not be loaded in the selected restaurant context.</p>
+    <button type="button" class="primary-btn" (click)="router.navigateByUrl('/menu')">Back to Catalog</button>
+  </section>
+</main>

@@ -1,0 +1,95 @@
+<section class="access-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Access</p>
+      <h1>Roles & Permissions</h1>
+    </div>
+    <button type="button" class="primary-btn">+ Add role</button>
+  </header>
+
+  <div class="content-grid">
+    <section class="panel list-panel">
+      <div class="panel-header">
+        <h2>Role catalog</h2>
+      </div>
+
+      <div class="toolbar-inline">
+        <label>Search</label>
+        <input type="text" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="Search roles" />
+      </div>
+
+      <div class="role-list">
+        <article class="role-row" *ngFor="let role of filteredRoles()" (click)="selectRole(role)" [class.selected]="draftRole()?.id === role.id">
+          <div>
+            <strong>{{ role.name }}</strong>
+            <small>{{ role.type }} · {{ role.scope }}</small>
+          </div>
+          <span class="status-badge active">{{ role.status }}</span>
+        </article>
+      </div>
+    </section>
+
+    <aside class="panel detail-panel" *ngIf="draftRole() as role">
+      <div class="panel-header">
+        <input class="role-name-input" [ngModel]="role.name" (ngModelChange)="draftRole.set({ ...role, name: $event })" />
+        <span class="status-badge active">{{ role.type }}</span>
+      </div>
+
+      <div class="detail-body">
+        <div class="meta-grid">
+          <div><label>Scope</label><strong>{{ role.scope }}</strong></div>
+          <div><label>Users</label><strong>{{ role.userCount }}</strong></div>
+          <div><label>Updated</label><strong>{{ role.lastUpdated }}</strong></div>
+          <div><label>Status</label><strong>{{ role.status }}</strong></div>
+        </div>
+
+        <div class="permission-summary">
+          <h3>Permission summary</h3>
+          <div class="summary-row"><span>Domains</span><strong>{{ permissionDomainCount() }}</strong></div>
+          <div class="summary-row"><span>Allowed actions</span><strong>{{ role.permissions.filter(item => item.allowed).length }}</strong></div>
+        </div>
+
+        <div class="action-bar" *ngIf="hasUnsavedChanges()">
+          <button type="button" class="secondary-btn" (click)="resetRole()">Reset</button>
+          <button type="button" class="primary-btn" (click)="saveRole()">Save changes</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <section class="panel" *ngIf="draftRole() as role">
+    <div class="panel-header">
+      <h2>Permission matrix</h2>
+      <small>Toggle access for the selected scope</small>
+    </div>
+    <label class="toolbar-inline"><span>Search permissions</span><input type="search" [ngModel]="permissionSearch()" (ngModelChange)="permissionSearch.set($event)" placeholder="Search permissions" /></label>
+    <p class="success-message" *ngIf="saveMessage()" aria-live="polite">{{ saveMessage() }}</p>
+    <div class="matrix-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Permission</th>
+            <th>View</th>
+            <th>Edit</th>
+            <th>Create</th>
+            <th>Delete</th>
+            <th>All Access</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let entry of filteredRoleMatrix()">
+            <td><strong>{{ entry.group }}</strong><small>{{ entry.domain }}</small></td>
+            <td *ngFor="let item of entry.actions">
+              <button type="button" class="toggle-btn" [class.on]="item.allowed" [disabled]="!item.available" [attr.aria-label]="entry.domain + ' ' + item.action" (click)="togglePermission(entry.domain, item.action)">{{ !item.available ? 'N/A' : item.allowed ? 'On' : 'Off' }}</button>
+            </td>
+            <td>
+              <button type="button" class="toggle-btn all" [class.on]="entry.actions.filter(item => item.available).every(item => item.allowed)" (click)="setAllAccess(entry.domain, !entry.actions.filter(item => item.available).every(item => item.allowed))">
+                {{ entry.actions.filter(item => item.available).every(item => item.allowed) ? 'On' : 'Off' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>

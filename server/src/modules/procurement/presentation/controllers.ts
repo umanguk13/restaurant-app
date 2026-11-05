@@ -1,0 +1,60 @@
+import { NextFunction, Request, Response } from 'express';
+import { AppConfig } from '../../../config/app.config';
+import { DatabaseManager } from '../../../infrastructure/database/sequelize';
+import { createListResponse, createMutationResponse, createSingleResponse } from '../../../shared/http/api-response';
+import { AppError } from '../../../shared/errors/app-error';
+import { createAuditService } from '../../audit/application/audit-service';
+import { SequelizeAuditLogRepository } from '../../audit/infrastructure/repositories';
+import { SequelizeStockBalanceRepository, SequelizeStockMovementRepository } from '../../inventory/infrastructure/repositories';
+import { createProcurementUseCases } from '../application/use-cases';
+import { SequelizeGoodsReceiptItemRepository, SequelizeGoodsReceiptRepository, SequelizeProcurementIdempotencyRepository, SequelizeProcurementInventoryLookupRepository, SequelizeProcurementNumberCounterRepository, SequelizeProcurementScopeLookupRepository, SequelizeProcurementSettingsRepository, SequelizePurchaseOrderItemRepository, SequelizePurchaseOrderRepository, SequelizeSupplierRepository } from '../infrastructure/repositories';
+
+function toQueryNumber(value: unknown): number | undefined { if (typeof value === 'string' && value.trim()) { const parsed = Number(value); return Number.isFinite(parsed) ? parsed : undefined; } if (typeof value === 'number') return value; return undefined; }
+function idempotencyKey(req: Request): string | null { return req.header('Idempotency-Key') ?? req.header('idempotency-key') ?? null; }
+
+export function createProcurementControllers(databaseManager: DatabaseManager, _config: AppConfig) {
+  const sequelize = databaseManager.connect();
+  if (!sequelize) throw new AppError('DATABASE_ERROR', 'Procurement module requires a configured database.', 503);
+  const useCases = createProcurementUseCases({
+    sequelize,
+    suppliers: new SequelizeSupplierRepository(),
+    purchaseOrders: new SequelizePurchaseOrderRepository(),
+    purchaseOrderItems: new SequelizePurchaseOrderItemRepository(),
+    goodsReceipts: new SequelizeGoodsReceiptRepository(),
+    goodsReceiptItems: new SequelizeGoodsReceiptItemRepository(),
+    purchaseOrderCounters: new SequelizeProcurementNumberCounterRepository('purchase_order_number_counters'),
+    goodsReceiptCounters: new SequelizeProcurementNumberCounterRepository('goods_receipt_number_counters'),
+    idempotency: new SequelizeProcurementIdempotencyRepository(),
+    scopeLookup: new SequelizeProcurementScopeLookupRepository(),
+    settings: new SequelizeProcurementSettingsRepository(),
+    inventory: new SequelizeProcurementInventoryLookupRepository(),
+    stockBalances: new SequelizeStockBalanceRepository(),
+    stockMovements: new SequelizeStockMovementRepository(),
+    audit: createAuditService(new SequelizeAuditLogRepository()),
+  });
+
+  async function actor(req: Request) {
+    return { organizationId: req.context?.organizationId ?? null, workspaceId: req.context?.workspaceId ?? null, restaurantId: req.context?.restaurantId ?? null, outletId: req.context?.outletId ?? null, authenticatedUserId: req.context?.authenticatedUserId ?? null, sessionId: req.context?.sessionId ?? null, requestId: req.context?.requestId ?? req.requestId ?? null, ipAddress: req.ip ?? null, userAgent: req.header('user-agent') ?? null };
+  }
+
+  return {
+    listSuppliers: async (req: Request, res: Response, next: NextFunction) => { try { const data = await useCases.listSuppliers({ restaurantId: req.context?.restaurantId ?? undefined, search: typeof req.query['search'] === 'string' ? req.query['search'] : undefined, status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined, city: typeof req.query['city'] === 'string' ? req.query['city'] : undefined, state: typeof req.query['state'] === 'string' ? req.query['state'] : undefined, page: toQueryNumber(req.query['page']) ?? 1, pageSize: toQueryNumber(req.query['pageSize']) ?? 20, sortBy: typeof req.query['sortBy'] === 'string' ? req.query['sortBy'] : undefined, sortOrder: req.query['sortOrder'] === 'asc' || req.query['sortOrder'] === 'desc' ? req.query['sortOrder'] : undefined }); res.status(200).json(createListResponse(data.data, data.pagination)); } catch (error) { next(error); } },
+    getSupplier: async (req: Request, res: Response, next: NextFunction) => { try { res.status(200).json(createSingleResponse(await useCases.getSupplier(req.params['id']))); } catch (error) { next(error); } },
+    createSupplier: async (req: Request, res: Response, next: NextFunction) => { try { const created = await useCases.createSupplier(req.body, await actor(req)); res.status(201).json(createMutationResponse(created, 'Supplier created')); } catch (error) { next(error); } },
+    updateSupplier: async (req: Request, res: Response, next: NextFunction) => { try { const updated = await useCases.updateSupplier(req.params['id'], req.body, await actor(req)); res.status(200).json(createMutationResponse(updated, 'Supplier updated')); } catch (error) { next(error); } },
+    listPurchaseOrders: async (req: Request, res: Response, next: NextFunction) => { try { const data = await useCases.listPurchaseOrders({ restaurantId: req.context?.restaurantId ?? undefined, outletId: req.context?.outletId ?? undefined, supplierId: typeof req.query['supplierId'] === 'string' ? req.query['supplierId'] : undefined, status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined, fromDate: typeof req.query['fromDate'] === 'string' ? req.query['fromDate'] : undefined, toDate: typeof req.query['toDate'] === 'string' ? req.query['toDate'] : undefined, poNumber: typeof req.query['poNumber'] === 'string' ? req.query['poNumber'] : undefined, page: toQueryNumber(req.query['page']) ?? 1, pageSize: toQueryNumber(req.query['pageSize']) ?? 20, sortBy: typeof req.query['sortBy'] === 'string' ? req.query['sortBy'] : undefined, sortOrder: req.query['sortOrder'] === 'asc' || req.query['sortOrder'] === 'desc' ? req.query['sortOrder'] : undefined, search: typeof req.query['search'] === 'string' ? req.query['search'] : undefined }); res.status(200).json(createListResponse(data.data, data.pagination)); } catch (error) { next(error); } },
+    getPurchaseOrder: async (req: Request, res: Response, next: NextFunction) => { try { res.status(200).json(createSingleResponse(await useCases.getPurchaseOrder(req.params['id']))); } catch (error) { next(error); } },
+    createPurchaseOrder: async (req: Request, res: Response, next: NextFunction) => { try { const created = await useCases.createPurchaseOrder({ ...req.body, idempotencyKey: idempotencyKey(req) }, await actor(req)); res.status(201).json(createMutationResponse(created, 'Purchase order created')); } catch (error) { next(error); } },
+    updatePurchaseOrder: async (req: Request, res: Response, next: NextFunction) => { try { const updated = await useCases.updatePurchaseOrder(req.params['id'], req.body, await actor(req)); res.status(200).json(createMutationResponse(updated, 'Purchase order updated')); } catch (error) { next(error); } },
+    submitPurchaseOrder: async (req: Request, res: Response, next: NextFunction) => { try { const result = await useCases.submitPurchaseOrder(req.params['id'], { idempotencyKey: idempotencyKey(req) }, await actor(req)); res.status(200).json(createMutationResponse(result, 'Purchase order submitted')); } catch (error) { next(error); } },
+    approvePurchaseOrder: async (req: Request, res: Response, next: NextFunction) => { try { const result = await useCases.approvePurchaseOrder(req.params['id'], { idempotencyKey: idempotencyKey(req) }, await actor(req)); res.status(200).json(createMutationResponse(result, 'Purchase order approved')); } catch (error) { next(error); } },
+    rejectPurchaseOrder: async (req: Request, res: Response, next: NextFunction) => { try { const result = await useCases.rejectPurchaseOrder(req.params['id'], req.body, await actor(req)); res.status(200).json(createMutationResponse(result, 'Purchase order rejected')); } catch (error) { next(error); } },
+    cancelPurchaseOrder: async (req: Request, res: Response, next: NextFunction) => { try { const result = await useCases.cancelPurchaseOrder(req.params['id'], { ...req.body, idempotencyKey: idempotencyKey(req) }, await actor(req)); res.status(200).json(createMutationResponse(result, 'Purchase order cancelled')); } catch (error) { next(error); } },
+    listSupplierPurchaseHistory: async (req: Request, res: Response, next: NextFunction) => { try { const data = await useCases.listSupplierPurchaseHistory(req.params['supplierId'], { restaurantId: req.context?.restaurantId ?? undefined, outletId: req.context?.outletId ?? undefined, fromDate: typeof req.query['fromDate'] === 'string' ? req.query['fromDate'] : undefined, toDate: typeof req.query['toDate'] === 'string' ? req.query['toDate'] : undefined, status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined, page: toQueryNumber(req.query['page']) ?? 1, pageSize: toQueryNumber(req.query['pageSize']) ?? 20, sortBy: typeof req.query['sortBy'] === 'string' ? req.query['sortBy'] : undefined, sortOrder: req.query['sortOrder'] === 'asc' || req.query['sortOrder'] === 'desc' ? req.query['sortOrder'] : undefined }); res.status(200).json(createListResponse(data.data, data.pagination)); } catch (error) { next(error); } },
+    listGoodsReceipts: async (req: Request, res: Response, next: NextFunction) => { try { const data = await useCases.listGoodsReceipts({ restaurantId: req.context?.restaurantId ?? undefined, outletId: req.context?.outletId ?? undefined, supplierId: typeof req.query['supplierId'] === 'string' ? req.query['supplierId'] : undefined, purchaseOrderId: typeof req.query['purchaseOrderId'] === 'string' ? req.query['purchaseOrderId'] : undefined, status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined, fromDate: typeof req.query['fromDate'] === 'string' ? req.query['fromDate'] : undefined, toDate: typeof req.query['toDate'] === 'string' ? req.query['toDate'] : undefined, receiptNumber: typeof req.query['receiptNumber'] === 'string' ? req.query['receiptNumber'] : undefined, page: toQueryNumber(req.query['page']) ?? 1, pageSize: toQueryNumber(req.query['pageSize']) ?? 20, sortBy: typeof req.query['sortBy'] === 'string' ? req.query['sortBy'] : undefined, sortOrder: req.query['sortOrder'] === 'asc' || req.query['sortOrder'] === 'desc' ? req.query['sortOrder'] : undefined, search: typeof req.query['search'] === 'string' ? req.query['search'] : undefined }); res.status(200).json(createListResponse(data.data, data.pagination)); } catch (error) { next(error); } },
+    getGoodsReceipt: async (req: Request, res: Response, next: NextFunction) => { try { res.status(200).json(createSingleResponse(await useCases.getGoodsReceipt(req.params['id']))); } catch (error) { next(error); } },
+    createGoodsReceipt: async (req: Request, res: Response, next: NextFunction) => { try { const created = await useCases.createGoodsReceipt({ ...req.body, idempotencyKey: idempotencyKey(req) }, await actor(req)); res.status(201).json(createMutationResponse(created, 'Goods receipt created')); } catch (error) { next(error); } },
+    postGoodsReceipt: async (req: Request, res: Response, next: NextFunction) => { try { const result = await useCases.postGoodsReceipt(req.params['id'], { idempotencyKey: idempotencyKey(req) }, await actor(req)); res.status(200).json(createMutationResponse(result, 'Goods receipt posted')); } catch (error) { next(error); } },
+    cancelGoodsReceipt: async (req: Request, res: Response, next: NextFunction) => { try { const result = await useCases.cancelGoodsReceipt(req.params['id'], { ...req.body, idempotencyKey: idempotencyKey(req) }, await actor(req)); res.status(200).json(createMutationResponse(result, 'Goods receipt cancelled')); } catch (error) { next(error); } },
+  };
+}

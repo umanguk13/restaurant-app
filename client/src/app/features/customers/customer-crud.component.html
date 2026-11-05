@@ -1,0 +1,229 @@
+<main class="customer-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Customer management</p>
+      <h1>{{ title() }}</h1>
+      <p class="subtitle" *ngIf="mode() === 'list'">Search and manage customer records for the selected restaurant.</p>
+      <p class="subtitle" *ngIf="mode() === 'detail'">Customer contact details, saved addresses, and available order history.</p>
+      <p class="subtitle" *ngIf="mode() === 'create'">Create a customer record in the selected restaurant.</p>
+      <p class="subtitle" *ngIf="mode() === 'edit'">Update the selected customer's saved record.</p>
+    </div>
+    <div class="header-actions">
+      <button *ngIf="mode() === 'list' && canCreate" class="button button-primary" type="button" (click)="openCreate()">New customer</button>
+      <button *ngIf="mode() !== 'list'" class="button button-secondary" type="button" (click)="back()">Back to customers</button>
+    </div>
+  </header>
+
+  <p *ngIf="pageError()" class="notice notice-error" role="alert">{{ pageError() }}</p>
+
+  <section *ngIf="mode() === 'list'" class="panel">
+    <div class="toolbar">
+      <label class="search-field">
+        <span>Search customers</span>
+        <input type="search" [value]="searchTerm()" (input)="onSearchChange($any($event.target).value)" placeholder="Name, customer number, email, or phone" />
+      </label>
+      <label class="status-field">
+        <span>Status</span>
+        <select [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)">
+          <option value="">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </select>
+      </label>
+    </div>
+
+    <p *ngIf="listState() === 'loading'" class="state-message" role="status">Loading customers…</p>
+    <p *ngIf="listState() === 'forbidden'" class="state-message" role="alert">You do not have permission to read customers in this restaurant.</p>
+    <p *ngIf="listState() === 'unauthenticated'" class="state-message" role="alert">Your session has expired. Sign in again to view customers.</p>
+    <p *ngIf="listState() === 'error'" class="state-message" role="alert">{{ pageError() || 'Customers could not be loaded.' }}</p>
+    <div *ngIf="listState() === 'ready'" class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Customer</th><th>Customer number</th><th>Phone</th><th>Email</th><th>Status</th><th>Created</th><th><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let customer of customers()">
+            <td><button class="text-link" type="button" (click)="openDetail(customer)">{{ customerName(customer) }}</button></td>
+            <td>{{ customer.customerNumber }}</td>
+            <td>{{ customer.phone || '—' }}</td>
+            <td>{{ customer.email || '—' }}</td>
+            <td><span class="status-pill" [class.inactive]="customer.status === 'INACTIVE'">{{ customer.status }}</span></td>
+            <td>{{ customer.createdAt | date:'mediumDate' }}</td>
+            <td class="row-actions">
+              <button class="button button-small button-secondary" type="button" (click)="openDetail(customer)">View</button>
+              <button *ngIf="canUpdate" class="button button-small button-secondary" type="button" (click)="openEdit(customer)">Edit</button>
+            </td>
+          </tr>
+          <tr *ngIf="customers().length === 0"><td class="empty-state" colspan="7">No customers match these filters.</td></tr>
+        </tbody>
+      </table>
+      <footer class="pagination">
+        <span>{{ pagination().total }} customer{{ pagination().total === 1 ? '' : 's' }}</span>
+        <div class="pagination-controls">
+          <button class="button button-small button-secondary" type="button" [disabled]="pagination().page <= 1 || listState() === 'loading'" (click)="changePage(pagination().page - 1)">Previous</button>
+          <span>Page {{ pagination().page }} of {{ pagination().totalPages }}</span>
+          <button class="button button-small button-secondary" type="button" [disabled]="pagination().page >= pagination().totalPages || listState() === 'loading'" (click)="changePage(pagination().page + 1)">Next</button>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <section *ngIf="mode() === 'create' || mode() === 'edit'" class="panel form-panel">
+    <p *ngIf="profileState() === 'forbidden'" class="state-message" role="alert">You do not have permission to {{ mode() === 'create' ? 'create' : 'update' }} customers in this restaurant.</p>
+    <p *ngIf="profileState() === 'loading'" class="state-message" role="status">Loading customer…</p>
+    <form *ngIf="hasRestaurantContext && profileState() !== 'forbidden' && (mode() === 'create' || profileState() === 'ready')" [formGroup]="customerForm" (ngSubmit)="submitCustomer()">
+      <div class="form-grid">
+        <label>First name
+          <input formControlName="firstName" autocomplete="given-name" />
+          <small *ngIf="customerForm.controls.firstName.touched && customerForm.controls.firstName.invalid">Enter a first name.</small>
+          <small *ngIf="fieldErrors()['firstName']">{{ fieldErrors()['firstName'] }}</small>
+        </label>
+        <label>Last name
+          <input formControlName="lastName" autocomplete="family-name" />
+          <small *ngIf="customerForm.controls.lastName.touched && customerForm.controls.lastName.invalid">Enter a last name.</small>
+          <small *ngIf="fieldErrors()['lastName']">{{ fieldErrors()['lastName'] }}</small>
+        </label>
+        <label>Display name
+          <input formControlName="displayName" autocomplete="name" />
+          <small *ngIf="fieldErrors()['displayName']">{{ fieldErrors()['displayName'] }}</small>
+        </label>
+        <label>Phone
+          <input formControlName="phone" type="tel" autocomplete="tel" />
+          <small *ngIf="fieldErrors()['phone']">{{ fieldErrors()['phone'] }}</small>
+        </label>
+        <label>Email
+          <input formControlName="email" type="email" autocomplete="email" />
+          <small *ngIf="customerForm.controls.email.touched && customerForm.controls.email.invalid">Enter a valid email address.</small>
+          <small *ngIf="fieldErrors()['email']">{{ fieldErrors()['email'] }}</small>
+        </label>
+        <label>Date of birth
+          <input formControlName="dateOfBirth" type="date" />
+          <small *ngIf="fieldErrors()['dateOfBirth']">{{ fieldErrors()['dateOfBirth'] }}</small>
+        </label>
+        <label>Gender
+          <input formControlName="gender" />
+          <small *ngIf="fieldErrors()['gender']">{{ fieldErrors()['gender'] }}</small>
+        </label>
+        <label *ngIf="mode() === 'edit'">Status
+          <select formControlName="status"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select>
+        </label>
+        <label class="full-width">Notes
+          <textarea formControlName="notes" rows="4"></textarea>
+          <small *ngIf="fieldErrors()['notes']">{{ fieldErrors()['notes'] }}</small>
+        </label>
+      </div>
+      <p *ngIf="formError()" class="notice notice-error" role="alert">{{ formError() }}</p>
+      <div class="form-actions">
+        <button class="button button-secondary" type="button" (click)="back()">Cancel</button>
+        <button class="button button-primary" type="submit" [disabled]="formBusy()">{{ formBusy() ? 'Saving…' : mode() === 'create' ? 'Create customer' : 'Save changes' }}</button>
+      </div>
+    </form>
+  </section>
+
+  <ng-container *ngIf="mode() === 'detail'">
+    <p *ngIf="profileState() === 'loading'" class="state-message" role="status">Loading customer profile…</p>
+    <p *ngIf="profileState() === 'forbidden'" class="state-message" role="alert">You do not have permission to read this customer profile.</p>
+    <p *ngIf="profileState() === 'not-found'" class="state-message" role="alert">This customer could not be found.</p>
+    <section *ngIf="profileState() === 'ready' && selectedCustomer() as customer" class="panel profile-panel">
+      <header class="section-header">
+        <div>
+          <p class="eyebrow">{{ customer.customerNumber }}</p>
+          <h2>{{ customerName(customer) }}</h2>
+          <span class="status-pill" [class.inactive]="customer.status === 'INACTIVE'">{{ customer.status }}</span>
+        </div>
+        <div class="header-actions">
+          <button *ngIf="canUpdate" class="button button-secondary" type="button" (click)="openEdit(customer)">Edit</button>
+          <button *ngIf="canDeactivate && customer.status === 'ACTIVE'" class="button button-danger" type="button" [disabled]="formBusy()" (click)="deactivateCustomer()">Deactivate</button>
+        </div>
+      </header>
+      <dl class="details-grid">
+        <div><dt>Phone</dt><dd>{{ customer.phone || '—' }}</dd></div>
+        <div><dt>Email</dt><dd>{{ customer.email || '—' }}</dd></div>
+        <div><dt>Date of birth</dt><dd>{{ customer.dateOfBirth ? (customer.dateOfBirth | date:'mediumDate') : '—' }}</dd></div>
+        <div><dt>Gender</dt><dd>{{ customer.gender || '—' }}</dd></div>
+        <div><dt>Created</dt><dd>{{ customer.createdAt | date:'medium' }}</dd></div>
+        <div><dt>Last updated</dt><dd>{{ customer.updatedAt | date:'medium' }}</dd></div>
+        <div class="full-width"><dt>Notes</dt><dd class="preserve-whitespace">{{ customer.notes || 'No notes saved.' }}</dd></div>
+      </dl>
+    </section>
+
+    <section *ngIf="profileState() === 'ready'" class="panel">
+      <header class="section-header">
+        <div><p class="eyebrow">Customer addresses</p><h2>Saved addresses</h2></div>
+        <button *ngIf="canCreateAddresses && !addressFormOpen()" class="button button-primary" type="button" (click)="startAddressCreate()">Add address</button>
+      </header>
+      <p *ngIf="addressState() === 'forbidden'" class="state-message">Address access requires a separate customer-addresses permission.</p>
+      <p *ngIf="addressState() === 'loading'" class="state-message" role="status">Loading addresses…</p>
+      <p *ngIf="addressState() === 'error'" class="state-message" role="alert">{{ addressError() || 'Addresses could not be loaded.' }}</p>
+      <p *ngIf="addressState() === 'ready' && addresses().length === 0" class="state-message">No saved addresses.</p>
+      <article *ngFor="let address of addresses()" class="address-card">
+        <div>
+          <h3>{{ address.label || 'Address' }} <span *ngIf="address.isDefault" class="default-label">Default</span></h3>
+          <p>{{ address.recipientName || '—' }}<span *ngIf="address.phone"> · {{ address.phone }}</span></p>
+          <p>{{ address.addressLine1 }}<span *ngIf="address.addressLine2">, {{ address.addressLine2 }}</span></p>
+          <p *ngIf="address.landmark">{{ address.landmark }}</p>
+          <p>{{ address.city }}<span *ngIf="address.state">, {{ address.state }}</span><span *ngIf="address.postalCode"> {{ address.postalCode }}</span>, {{ address.country }}</p>
+        </div>
+        <div class="row-actions">
+          <button *ngIf="canUpdateAddresses" class="button button-small button-secondary" type="button" (click)="startAddressEdit(address)">Edit</button>
+          <button *ngIf="canDeleteAddresses" class="button button-small button-danger" type="button" [disabled]="addressBusy()" (click)="deleteAddress(address)">Remove</button>
+        </div>
+      </article>
+      <form *ngIf="addressFormOpen()" [formGroup]="addressForm" (ngSubmit)="submitAddress()" class="address-form">
+        <h3>{{ editingAddressId() ? 'Edit address' : 'Add address' }}</h3>
+        <div class="form-grid">
+          <label>Label<input formControlName="label" placeholder="Home, work…" /></label>
+          <label>Recipient name<input formControlName="recipientName" /></label>
+          <label>Phone<input formControlName="phone" type="tel" /></label>
+          <label class="full-width">Address line 1<input formControlName="addressLine1" /><small *ngIf="addressForm.controls.addressLine1.touched && addressForm.controls.addressLine1.invalid">Address line 1 is required.</small></label>
+          <label class="full-width">Address line 2<input formControlName="addressLine2" /></label>
+          <label>Landmark<input formControlName="landmark" /></label>
+          <label>City<input formControlName="city" /><small *ngIf="addressForm.controls.city.touched && addressForm.controls.city.invalid">City is required.</small></label>
+          <label>State / region<input formControlName="state" /></label>
+          <label>Postal code<input formControlName="postalCode" /></label>
+          <label>Country<input formControlName="country" /><small *ngIf="addressForm.controls.country.touched && addressForm.controls.country.invalid">Enter a country name.</small></label>
+          <label>Latitude<input formControlName="latitude" /></label>
+          <label>Longitude<input formControlName="longitude" /></label>
+          <label class="checkbox-field"><input formControlName="isDefault" type="checkbox" /> Default address</label>
+        </div>
+        <p *ngIf="addressError()" class="notice notice-error" role="alert">{{ addressError() }}</p>
+        <div class="form-actions">
+          <button class="button button-secondary" type="button" (click)="cancelAddressEdit()">Cancel</button>
+          <button class="button button-primary" type="submit" [disabled]="addressBusy()">{{ addressBusy() ? 'Saving…' : 'Save address' }}</button>
+        </div>
+      </form>
+    </section>
+
+    <section *ngIf="profileState() === 'ready'" class="panel">
+      <header class="section-header">
+        <div><p class="eyebrow">Customer orders</p><h2>Order history</h2></div>
+        <span class="muted">{{ orderPagination().total }} order{{ orderPagination().total === 1 ? '' : 's' }}</span>
+      </header>
+      <p *ngIf="orderState() === 'forbidden'" class="state-message">Order history requires the separate customer-orders read permission.</p>
+      <p *ngIf="orderState() === 'loading'" class="state-message" role="status">Loading order history…</p>
+      <p *ngIf="orderState() === 'error'" class="state-message" role="alert">Order history could not be loaded.</p>
+      <div *ngIf="orderState() === 'ready'" class="table-scroll">
+        <table>
+          <thead><tr><th>Order</th><th>Type</th><th>Status</th><th>Total</th><th>Placed</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let order of orders()">
+              <td><a [routerLink]="['/orders', order.id]">{{ order.orderNumber }}</a></td>
+              <td>{{ order.orderType }}</td>
+              <td>{{ order.status }}</td>
+              <td>{{ order.grandTotal | currency:order.currency }}</td>
+              <td>{{ order.createdAt | date:'medium' }}</td>
+            </tr>
+            <tr *ngIf="orders().length === 0"><td class="empty-state" colspan="5">No orders found for this customer.</td></tr>
+          </tbody>
+        </table>
+        <footer class="pagination">
+          <span>Page {{ orderPagination().page }} of {{ orderPagination().totalPages }}</span>
+          <div class="pagination-controls">
+            <button class="button button-small button-secondary" type="button" [disabled]="orderPagination().page <= 1 || orderState() === 'loading'" (click)="changeOrderPage(orderPagination().page - 1)">Previous</button>
+            <button class="button button-small button-secondary" type="button" [disabled]="orderPagination().page >= orderPagination().totalPages || orderState() === 'loading'" (click)="changeOrderPage(orderPagination().page + 1)">Next</button>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </ng-container>
+</main>

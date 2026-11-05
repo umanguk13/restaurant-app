@@ -1,0 +1,192 @@
+<section class="procurement-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Operations</p>
+      <h1>Procurement</h1>
+    </div>
+    <button type="button" class="primary-btn">New purchase request</button>
+  </header>
+
+  <div class="summary-grid">
+    <article class="summary-card">
+      <label>Open requests</label>
+      <strong>{{ metrics().openRequests }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Pending approval</label>
+      <strong>{{ metrics().pendingApproval }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Open PO</label>
+      <strong>{{ metrics().openPo }}</strong>
+    </article>
+    <article class="summary-card">
+      <label>Purchase value</label>
+      <strong>{{ formatCurrency(metrics().purchaseValue) }}</strong>
+    </article>
+  </div>
+
+  <nav class="tab-nav" aria-label="Procurement sections">
+    <button type="button" class="tab" [class.active]="activeTab() === 'overview'" (click)="activeTab.set('overview')">Overview</button>
+    <button type="button" class="tab" [class.active]="activeTab() === 'requests'" (click)="activeTab.set('requests')">Requests</button>
+    <button type="button" class="tab" [class.active]="activeTab() === 'orders'" (click)="activeTab.set('orders')">Orders</button>
+    <button type="button" class="tab" [class.active]="activeTab() === 'suppliers'" (click)="activeTab.set('suppliers')">Suppliers</button>
+    <button type="button" class="tab" [class.active]="activeTab() === 'receiving'" (click)="activeTab.set('receiving')">Receiving</button>
+    <button type="button" class="tab" [class.active]="activeTab() === 'history'" (click)="activeTab.set('history')">History</button>
+  </nav>
+
+  <div *ngIf="activeTab() === 'overview'" class="overview-grid">
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Pending approvals</h2>
+      </div>
+      <div class="list-block">
+        <article class="list-row" *ngFor="let request of requests().slice(0, 3)">
+          <div>
+            <strong>{{ request.requestNumber }}</strong>
+            <small>{{ request.requestedBy }}</small>
+          </div>
+          <span class="status-badge" [ngClass]="getStatusClass(request.status)">{{ request.status }}</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Expected deliveries</h2>
+      </div>
+      <div class="list-block">
+        <article class="list-row" *ngFor="let order of orders().slice(0, 3)">
+          <div>
+            <strong>{{ order.poNumber }}</strong>
+            <small>{{ supplierById(order.supplierId)?.name }}</small>
+          </div>
+          <span>{{ order.expectedDeliveryDate }}</span>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="activeTab() === 'requests'" class="section-shell">
+    <div class="toolbar">
+      <div class="filter-group search-box">
+        <label>Search</label>
+        <input type="text" [(ngModel)]="requestSearch" placeholder="Search request number or requester" />
+      </div>
+      <div class="filter-group">
+        <label>Status</label>
+        <select [(ngModel)]="requestStatusFilter">
+          <option *ngFor="let value of requestStatuses" [value]="value">{{ value === 'All' ? 'All statuses' : value }}</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Priority</label>
+        <select [(ngModel)]="requestPriorityFilter">
+          <option *ngFor="let value of requestPriorities" [value]="value">{{ value === 'All' ? 'All priorities' : value }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-panel">
+      <div class="table-head">
+        <span>Request</span>
+        <span>Outlet</span>
+        <span>Priority</span>
+        <span>Status</span>
+        <span>Value</span>
+      </div>
+      <div class="table-row" *ngFor="let request of filteredRequests()">
+        <div>
+          <strong>{{ request.requestNumber }}</strong>
+          <small>{{ request.requestedBy }}</small>
+        </div>
+        <span>{{ request.outletId }}</span>
+        <span>{{ request.priority }}</span>
+        <span class="status-badge" [ngClass]="getStatusClass(request.status)">{{ request.status }}</span>
+        <span>{{ formatCurrency(requestTotal(request)) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="activeTab() === 'orders'" class="section-shell">
+    <div class="toolbar">
+      <div class="filter-group search-box">
+        <label>Search</label>
+        <input type="text" [(ngModel)]="orderSearch" placeholder="Search PO or supplier" />
+      </div>
+      <div class="filter-group">
+        <label>Status</label>
+        <select [(ngModel)]="orderStatusFilter">
+          <option *ngFor="let value of poStatuses" [value]="value">{{ value === 'All' ? 'All statuses' : value }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-panel">
+      <div class="table-head">
+        <span>PO</span>
+        <span>Supplier</span>
+        <span>Outlet</span>
+        <span>Status</span>
+        <span>Amount</span>
+      </div>
+      <div class="table-row" *ngFor="let order of filteredOrders()">
+        <div>
+          <strong>{{ order.poNumber }}</strong>
+          <small>{{ order.expectedDeliveryDate }}</small>
+        </div>
+        <span>{{ supplierById(order.supplierId)?.name }}</span>
+        <span>{{ order.outletId }}</span>
+        <span class="status-badge" [ngClass]="getStatusClass(order.status)">{{ order.status }}</span>
+        <span>{{ formatCurrency(order.total) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="activeTab() === 'suppliers'" class="section-shell">
+    <div class="toolbar">
+      <div class="filter-group search-box">
+        <label>Search</label>
+        <input type="text" [(ngModel)]="supplierSearch" placeholder="Search supplier" />
+      </div>
+      <div class="filter-group">
+        <label>Category</label>
+        <select [(ngModel)]="supplierCategoryFilter">
+          <option *ngFor="let value of supplierCategories" [value]="value">{{ value === 'All' ? 'All categories' : value }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="supplier-grid">
+      <article class="supplier-card" *ngFor="let supplier of filteredSuppliers()">
+        <div class="supplier-head">
+          <div>
+            <strong>{{ supplier.name }}</strong>
+            <small>{{ supplier.category }}</small>
+          </div>
+          <span class="status-badge" [ngClass]="supplier.active ? 'approved' : 'rejected'">{{ supplier.active ? 'Active' : 'Inactive' }}</span>
+        </div>
+        <ul>
+          <li>Contact: {{ supplier.contactPerson }}</li>
+          <li>Phone: {{ supplier.phone }}</li>
+          <li>Email: {{ supplier.email }}</li>
+          <li>Open POs: {{ supplier.openPoCount }}</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+
+  <div *ngIf="activeTab() === 'receiving'" class="section-shell">
+    <div class="receiving-panel">
+      <div class="receiving-row" *ngFor="let receipt of receipts()">
+        <div>
+          <strong>{{ receipt.poNumber }}</strong>
+          <small>{{ supplierById(receipt.supplierId)?.name }}</small>
+        </div>
+        <span>{{ receipt.accepted }} accepted</span>
+        <span>{{ receipt.rejected }} rejected</span>
+        <span>{{ receipt.status }}</span>
+      </div>
+    </div>
+  </div>
+</section>

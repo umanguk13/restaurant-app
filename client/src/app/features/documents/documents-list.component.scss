@@ -1,0 +1,38 @@
+.panel {
+  background: #fff;
+  border: 1px solid #dbe7f2;
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; min-width: 720px; border-collapse: collapse; }
+th, td { padding: 11px 10px; border-bottom: 1px solid #e5edf5; text-align: left; color: #334155; font-size: .9rem; }
+th { color: #0f172a; font-weight: 700; }
+.empty-row { text-align: center; color: #64748b; }
+
+button {
+  border-radius: 10px;
+  border: 0;
+  padding: 10px 14px;
+  color: #fff;
+  background: #1f6feb;
+}
+
+pre {
+  margin-top: 10px;
+  background: #101b2a;
+  color: #e5f3ff;
+  border-radius: 10px;
+  padding: 10px;
+  max-height: 420px;
+  overflow: auto;
+  font-size: 12px;
+}

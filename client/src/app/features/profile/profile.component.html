@@ -1,0 +1,44 @@
+<main class="profile-page">
+  <section class="hero-card">
+    <div class="title-block">
+      <p class="eyebrow">Account Management</p>
+      <h1>My Profile</h1>
+      <p class="subtitle">Review account details returned by the authenticated backend.</p>
+    </div>
+    <div class="hero-actions">
+      <button type="button" class="ghost-btn" (click)="loadProfile()" [disabled]="loading()">Refresh Profile</button>
+    </div>
+  </section>
+
+  <p class="alert" *ngIf="message()">{{ message() }}</p>
+  <p class="loading" *ngIf="loading()">Loading profile details...</p>
+
+  <section class="profile-summary-card" *ngIf="profile() as user">
+    <div class="avatar">{{ (user.displayName || user.firstName || user.email).charAt(0).toUpperCase() }}</div>
+    <div class="summary-copy">
+      <p class="summary-label">Signed-in account</p>
+      <h2>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</h2>
+      <p>{{ user.email }} <span>&middot; {{ user.status }}</span></p>
+    </div>
+    <span class="status-badge">{{ user.status }}</span>
+  </section>
+
+  <section class="form-card" *ngIf="profile() as user">
+    <div class="section-heading">
+      <div><p class="eyebrow">Profile Details</p><h2>Account Information</h2></div>
+    </div>
+    <div class="form-grid">
+      <div class="field field-wide"><label for="displayName">Name</label><input id="displayName" [value]="user.displayName || (user.firstName + ' ' + user.lastName)" readonly /></div>
+      <div class="field"><label for="email">Email</label><input id="email" type="email" [value]="user.email" readonly /></div>
+      <div class="field"><label for="status">Account Status</label><input id="status" [value]="user.status" readonly /></div>
+      <div class="field"><label for="organizationId">Organization ID</label><input id="organizationId" [value]="user.organizationId" readonly /></div>
+      <div class="field"><label for="userId">User ID</label><input id="userId" [value]="user.id" readonly /></div>
+    </div>
+    <p class="helper-text">Profile editing is not part of the current backend authentication contract.</p>
+  </section>
+
+  <section class="form-card session-card">
+    <div><p class="eyebrow">Security</p><h2>Session Actions</h2><p class="helper-text">Revoke the current backend session and sign out on this device.</p></div>
+    <button type="button" class="btn-danger" (click)="logoutFromApi()">Sign out</button>
+  </section>
+</main>

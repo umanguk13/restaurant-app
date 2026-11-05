@@ -1,0 +1,42 @@
+<main class="form-page">
+  <section class="hero-card">
+    <div><p class="eyebrow">Portal Management</p><h1>{{ portalId() ? 'Update Portal' : 'Create Portal' }}</h1><p class="subtitle">Configure the portal identity and company scope.</p></div>
+    <button type="button" class="ghost-btn" (click)="goBack()">Back to List</button>
+  </section>
+  <p class="alert" *ngIf="message()">{{ message() }}</p>
+  <p class="loading" *ngIf="loading()">Loading portal details...</p>
+  <section class="form-card">
+    <form [formGroup]="form" (ngSubmit)="save()" class="form-grid" novalidate>
+      <div class="field field-wide" *ngIf="isSuperAdmin()"><label for="company_id">Company <span>*</span></label><select id="company_id" formControlName="company_id"><option [ngValue]="0">Select company</option><option *ngFor="let company of companies()" [ngValue]="company.company_id">{{ company.company_name }}</option></select></div>
+      <div class="field field-wide"><label for="portal_name">Portal Name <span>*</span></label><input id="portal_name" formControlName="portal_name" placeholder="Enter portal name" /></div>
+      <div class="field"><label for="portal_slug">Portal Slug <span>*</span></label><input id="portal_slug" formControlName="portal_slug" placeholder="main-portal" /></div>
+      <div class="field"><label for="status">Status <span>*</span></label><select id="status" formControlName="status"><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option></select></div>
+      <div class="actions"><button type="button" class="btn-secondary" (click)="goBack()">Cancel</button><button type="submit" class="btn-primary" [disabled]="loading()">{{ portalId() ? 'Update Portal' : 'Create Portal' }}</button></div>
+    </form>
+  </section>
+
+  <ng-container *ngIf="portalId()">
+    <section class="form-card workflow-card">
+      <div class="section-heading"><div><p class="eyebrow">Portal Configuration</p><h2>Settings</h2></div><button type="button" class="btn-primary" (click)="saveSettings()">Save Settings</button></div>
+      <label for="settings">Settings JSON</label>
+      <textarea id="settings" rows="9" [value]="settingsText()" (input)="updateSettingsText($any($event.target).value)"></textarea>
+    </section>
+
+    <section class="form-card workflow-card">
+      <div class="section-heading"><div><p class="eyebrow">Portal Access</p><h2>Assigned Users</h2></div></div>
+      <div class="assign-row">
+        <select [value]="selectedUserId()" (change)="updateSelectedUser($any($event.target).value)">
+          <option value="0">Select user to assign</option>
+          <option *ngFor="let user of users()" [value]="user.user_id">{{ user.full_name }} ({{ user.username }})</option>
+        </select>
+        <button type="button" class="btn-primary" (click)="assignUser()">Assign User</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Action</th></tr></thead><tbody>
+          <tr *ngFor="let user of portalUsers()"><td>{{ user.full_name }}</td><td>{{ user.username }}</td><td>{{ user.role_name }}</td><td><button type="button" class="btn-danger" (click)="removeUser(user)">Remove</button></td></tr>
+          <tr *ngIf="portalUsers().length === 0"><td colspan="4" class="empty-row">No users assigned to this portal.</td></tr>
+        </tbody></table>
+      </div>
+    </section>
+  </ng-container>
+</main>

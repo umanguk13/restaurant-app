@@ -1,0 +1,77 @@
+<main class="project-page">
+  <section class="hero-card">
+    <div class="title-block">
+      <p class="eyebrow">Project Management</p>
+      <h1>{{ projectId() ? 'Update Project' : 'Create Project' }}</h1>
+      <p class="subtitle">Capture project details in a dedicated form.</p>
+    </div>
+    <button type="button" class="ghost-btn" (click)="goBack()">Back to List</button>
+  </section>
+
+  <p class="alert" *ngIf="message()">{{ message() }}</p>
+  <p class="loading" *ngIf="loading()">Loading project details...</p>
+
+  <section class="form-card">
+    <form [formGroup]="form" (ngSubmit)="save()" class="form-grid" novalidate>
+      <div class="field field-wide">
+        <label for="company_id">Company <span>*</span></label>
+        <ng-container *ngIf="isSuperAdmin(); else currentCompanyBlock">
+          <select id="company_id" formControlName="company_id">
+            <option [ngValue]="0">Select company</option>
+            <option *ngFor="let company of companies()" [ngValue]="company.company_id">{{ company.company_name }}</option>
+          </select>
+        </ng-container>
+        <ng-template #currentCompanyBlock>
+          <input
+            id="company_name"
+            [value]="companyName(form.getRawValue().company_id) || 'Current company'"
+            readonly
+          />
+        </ng-template>
+      </div>
+
+      <div class="field field-wide">
+        <label for="project_name">Project Name <span>*</span></label>
+        <input id="project_name" formControlName="project_name" placeholder="Enter project name" />
+      </div>
+
+      <div class="field">
+        <label for="project_type">Project Type <span>*</span></label>
+        <select id="project_type" formControlName="project_type">
+          <option value="FLAT">Flat</option>
+          <option value="PLOT">Plot</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="location">Location <span>*</span></label>
+        <input id="location" formControlName="location" placeholder="Enter location" />
+      </div>
+
+      <div class="field">
+        <label for="total_units">Total Units <span>*</span></label>
+        <input id="total_units" type="number" formControlName="total_units" placeholder="Enter total units" />
+      </div>
+
+      <div class="field field-wide">
+        <label for="description">Description</label>
+        <input id="description" formControlName="description" placeholder="Enter description" />
+      </div>
+
+      <div class="field">
+        <label for="start_date">Start Date <span>*</span></label>
+        <input id="start_date" type="date" formControlName="start_date" />
+      </div>
+
+      <div class="field">
+        <label for="expected_completion">Expected Completion <span>*</span></label>
+        <input id="expected_completion" type="date" formControlName="expected_completion" />
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-secondary" (click)="goBack()">Cancel</button>
+        <button type="submit" class="btn-primary">{{ projectId() ? 'Update' : 'Create' }}</button>
+      </div>
+    </form>
+  </section>
+</main>

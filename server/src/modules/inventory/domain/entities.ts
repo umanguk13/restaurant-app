@@ -1,0 +1,34 @@
+import { Outlet, Restaurant } from '../../tenancy/domain/entities';
+
+export type UUID = string;
+export type InventoryStatus = 'ACTIVE' | 'INACTIVE';
+export type InventoryUnitType = 'WEIGHT' | 'VOLUME' | 'COUNT' | 'LENGTH' | 'OTHER';
+export type InventoryItemType = 'RAW_MATERIAL' | 'PACKAGING' | 'CONSUMABLE' | 'OTHER';
+export type StockMovementType = 'OPENING_BALANCE' | 'PURCHASE_RECEIPT' | 'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'SALE_CONSUMPTION' | 'SALE_CONSUMPTION_REVERSAL' | 'WASTE' | 'DAMAGE' | 'RETURN_IN' | 'RETURN_OUT' | 'RESERVATION' | 'RELEASE' | 'CORRECTION';
+
+export interface BaseInventoryEntity { id: UUID; createdAt: Date; updatedAt: Date; }
+
+export interface InventoryCategory extends BaseInventoryEntity { restaurantId: UUID; code: string; name: string; description?: string | null; status: InventoryStatus; }
+export interface InventoryUnit extends BaseInventoryEntity { restaurantId: UUID; code: string; name: string; symbol?: string | null; unitType: InventoryUnitType; baseUnitCode?: string | null; conversionFactor: string; precision: number; status: InventoryStatus; }
+export interface InventoryItem extends BaseInventoryEntity { restaurantId: UUID; outletId?: UUID | null; categoryId: UUID; unitId: UUID; sku: string; name: string; description?: string | null; itemType: InventoryItemType; status: InventoryStatus; minimumStockLevel: string; reorderLevel: string; reorderQuantity: string; maximumStockLevel?: string | null; trackBatch: boolean; trackExpiry: boolean; isPerishable: boolean; defaultCost: string; barcode?: string | null; }
+export interface StockBalance extends BaseInventoryEntity { inventoryItemId: UUID; outletId: UUID; quantityOnHand: string; quantityReserved: string; quantityAvailable: string; averageCost: string; lastMovementAt?: Date | null; version: number; }
+export interface StockMovement extends BaseInventoryEntity { restaurantId: UUID; outletId: UUID; inventoryItemId: UUID; movementType: StockMovementType; quantity: string; unitCost?: string | null; totalCost?: string | null; balanceBefore: string; balanceAfter: string; referenceType?: string | null; referenceId?: string | null; reason?: string | null; notes?: string | null; batchNumber?: string | null; lotNumber?: string | null; expiryDate?: Date | null; idempotencyKey?: string | null; actorUserId?: UUID | null; }
+
+export interface InventoryCategoryCreateInput { restaurantId: UUID; code: string; name: string; description?: string | null; status?: InventoryStatus; }
+export interface InventoryCategoryUpdateInput { code?: string; name?: string; description?: string | null; status?: InventoryStatus; }
+export interface InventoryUnitCreateInput { restaurantId: UUID; code: string; name: string; symbol?: string | null; unitType: InventoryUnitType; baseUnitCode?: string | null; conversionFactor: string; precision: number; status?: InventoryStatus; }
+export interface InventoryUnitUpdateInput { code?: string; name?: string; symbol?: string | null; unitType?: InventoryUnitType; baseUnitCode?: string | null; conversionFactor?: string; precision?: number; status?: InventoryStatus; }
+export interface InventoryItemCreateInput { restaurantId: UUID; outletId?: UUID | null; categoryId: UUID; unitId: UUID; sku: string; name: string; description?: string | null; itemType: InventoryItemType; status?: InventoryStatus; minimumStockLevel: string; reorderLevel: string; reorderQuantity: string; maximumStockLevel?: string | null; trackBatch?: boolean; trackExpiry?: boolean; isPerishable?: boolean; defaultCost: string; barcode?: string | null; }
+export interface InventoryItemUpdateInput { outletId?: UUID | null; categoryId?: UUID; unitId?: UUID; sku?: string; name?: string; description?: string | null; itemType?: InventoryItemType; status?: InventoryStatus; minimumStockLevel?: string; reorderLevel?: string; reorderQuantity?: string; maximumStockLevel?: string | null; trackBatch?: boolean; trackExpiry?: boolean; isPerishable?: boolean; defaultCost?: string; barcode?: string | null; }
+export interface StockListQuery { restaurantId?: UUID; outletId?: UUID; inventoryItemId?: UUID; categoryId?: UUID; itemType?: InventoryItemType | string; lowStock?: boolean; belowReorderLevel?: boolean; zeroStock?: boolean; page?: number; pageSize?: number; sortBy?: string; sortOrder?: 'asc' | 'desc'; search?: string; status?: InventoryStatus | string; }
+export interface MovementListQuery { restaurantId?: UUID; outletId?: UUID; inventoryItemId?: UUID; movementType?: StockMovementType | string; referenceType?: string; referenceId?: string; fromDate?: string; toDate?: string; batchNumber?: string; lotNumber?: string; actorUserId?: UUID; page?: number; pageSize?: number; sortBy?: string; sortOrder?: 'asc' | 'desc'; }
+export interface RequestActorContext { organizationId: UUID | null; workspaceId: UUID | null; restaurantId: UUID | null; outletId: UUID | null; authenticatedUserId: UUID | null; sessionId: string | null; requestId: string | null; ipAddress: string | null; userAgent: string | null; }
+export interface StockCommandResult { movementIds: UUID[]; balance?: StockBalance | null; balances?: StockBalance[]; movements?: StockMovement[]; }
+export interface OpeningStockInput { inventoryItemId: UUID; outletId: UUID; quantity: string; unitCost?: string | null; batchNumber?: string | null; lotNumber?: string | null; expiryDate?: string | null; reason?: string | null; notes?: string | null; idempotencyKey?: string | null; }
+export interface StockAdjustmentInput { inventoryItemId: UUID; outletId: UUID; quantity: string; direction: 'IN' | 'OUT'; reason: string; notes?: string | null; batchNumber?: string | null; lotNumber?: string | null; expiryDate?: string | null; unitCost?: string | null; idempotencyKey?: string | null; }
+export interface StockTransferInput { inventoryItemId: UUID; fromOutletId: UUID; toOutletId: UUID; quantity: string; reason?: string | null; notes?: string | null; batchNumber?: string | null; lotNumber?: string | null; expiryDate?: string | null; idempotencyKey?: string | null; }
+export interface StockReserveInput { inventoryItemId: UUID; outletId: UUID; quantity: string; referenceType: string; referenceId: string; idempotencyKey?: string | null; }
+export interface StockReleaseInput { inventoryItemId: UUID; outletId: UUID; quantity: string; referenceType: string; referenceId: string; idempotencyKey?: string | null; }
+export interface StockConsumeInput { inventoryItemId: UUID; outletId: UUID; quantity: string; referenceType?: 'MANUAL'; referenceId?: string; reason?: string | null; idempotencyKey?: string | null; }
+export interface StockView { inventoryItem: InventoryItem; outlet: Outlet; balance: StockBalance; category?: InventoryCategory | null; unit?: InventoryUnit | null; }
+export interface LowStockView extends StockView {}

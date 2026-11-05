@@ -1,0 +1,5 @@
+export const REALTIME_PROTOCOL = 'restaurant-realtime.v1';
+export const REALTIME_MAX_RECONNECT_ATTEMPTS = 8;
+export const REALTIME_RECONNECT_BASE_DELAY_MS = 500;
+export const REALTIME_RECONNECT_MAX_DELAY_MS = 30000;
+export const REALTIME_CLIENT_VERSION = '1';
