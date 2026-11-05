@@ -1,0 +1,144 @@
+<section class="access-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Access</p>
+      <h1>{{ mode() === 'new' ? 'Create user' : mode() === 'edit' ? 'Edit user' : mode() === 'detail' ? 'User details' : 'Users' }}</h1>
+    </div>
+    <div class="action-row">
+      <a *ngIf="mode() === 'list'" class="primary-btn" routerLink="/users/new">Create user</a>
+      <a *ngIf="mode() !== 'list'" class="secondary-btn" routerLink="/users">Back to users</a>
+    </div>
+  </header>
+
+  <p class="error-message" *ngIf="error()" role="alert">{{ error() }}</p>
+  <p class="success-message" *ngIf="notice()" aria-live="polite">{{ notice() }}</p>
+
+  <ng-container *ngIf="mode() === 'list'; else detailView">
+    <section class="toolbar">
+      <label class="filter-group search-box">
+        <span>Search users</span>
+        <input type="search" [ngModel]="search()" (ngModelChange)="onSearchChange($event)" placeholder="Name or email" />
+      </label>
+      <label class="filter-group">
+        <span>Status</span>
+        <select [ngModel]="statusFilter()" (ngModelChange)="onStatusChange($event)">
+          <option value="">All statuses</option>
+          <option *ngFor="let status of statusOptions" [value]="status">{{ getStatusLabel(status) }}</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="panel list-panel">
+      <div class="panel-header">
+        <h2>User list</h2>
+        <span>{{ totalUsers() }} users</span>
+      </div>
+      <p *ngIf="loading()" class="loading-state" role="status">Loading users...</p>
+      <div class="table-wrapper" *ngIf="!loading() && users().length">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Status</th><th>Created</th><th>Details</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let user of users()">
+              <td>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</td>
+              <td>{{ user.email }}</td>
+              <td><span class="status-badge">{{ getStatusLabel(user.status) }}</span></td>
+              <td>{{ user.createdAt | date:'mediumDate' }}</td>
+              <td><button class="inline-btn" type="button" (click)="openUser(user)">View</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p *ngIf="!loading() && !users().length" class="empty-state">No users match these filters.</p>
+      <footer class="pagination" *ngIf="totalPages() > 1">
+        <button type="button" class="secondary-btn" [disabled]="page() <= 1 || loading()" (click)="changePage(page() - 1)">Previous</button>
+        <span>Page {{ page() }} of {{ totalPages() }}</span>
+        <button type="button" class="secondary-btn" [disabled]="page() >= totalPages() || loading()" (click)="changePage(page() + 1)">Next</button>
+      </footer>
+    </section>
+  </ng-container>
+
+  <ng-template #detailView>
+    <p *ngIf="loading()" class="loading-state" role="status">Loading user...</p>
+
+    <section class="panel" *ngIf="isEditable()">
+      <form class="form-grid" (ngSubmit)="saveUser()" #userForm="ngForm" novalidate>
+        <label><span>First name</span><input name="firstName" required maxlength="120" [(ngModel)]="draft.firstName" /></label>
+        <label><span>Last name</span><input name="lastName" required maxlength="120" [(ngModel)]="draft.lastName" /></label>
+        <label><span>Email</span><input type="email" name="email" required maxlength="255" [(ngModel)]="draft.email" /></label>
+        <label><span>Phone</span><input name="phone" maxlength="30" [(ngModel)]="draft.phone" /></label>
+        <label *ngIf="isNew()"><span>Initial password (optional)</span><input type="password" name="password" minlength="12" autocomplete="new-password" [(ngModel)]="password" /></label>
+        <p *ngIf="isNew()" class="form-note">Without a password, the account is created locally as invited. No invitation email is sent.</p>
+        <div class="action-row field-wide">
+          <button type="submit" class="primary-btn" [disabled]="saving() || userForm.invalid">{{ saving() ? 'Saving...' : isNew() ? 'Create user' : 'Save changes' }}</button>
+          <a class="secondary-btn" routerLink="/users">Cancel</a>
+        </div>
+      </form>
+    </section>
+
+    <ng-container *ngIf="mode() === 'detail' && selectedUser() as user">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</h2>
+            <p>{{ user.email }} · {{ user.phone || 'No phone number' }}</p>
+          </div>
+          <a class="secondary-btn" [routerLink]="['/users', user.id, 'edit']">Edit details</a>
+        </div>
+        <div class="meta-grid">
+          <div><label>Organization</label><strong>{{ user.organizationId }}</strong></div>
+          <div><label>Created</label><strong>{{ user.createdAt | date:'medium' }}</strong></div>
+          <div><label>Account status</label><strong>{{ getStatusLabel(user.status) }}</strong></div>
+          <label><span>Change status</span>
+            <select [ngModel]="user.status" [disabled]="saving()" (ngModelChange)="saveStatus($event)">
+              <option *ngFor="let status of statusOptions" [value]="status">{{ getStatusLabel(status) }}</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div><h2>Role assignments</h2><p>Each role is effective only within its assigned scope.</p></div></div>
+        <p *ngIf="!user.roleAssignments?.length" class="empty-state">No roles are assigned.</p>
+        <div class="table-wrapper" *ngIf="user.roleAssignments?.length">
+          <table>
+            <thead><tr><th>Role</th><th>Status</th><th>Scope</th><th>Scope ID</th><th></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let assignment of user.roleAssignments">
+                <td>{{ assignment.role.name }}</td>
+                <td>{{ assignment.role.status }}</td>
+                <td>{{ assignment.assignment.scopeType }}</td>
+                <td>{{ assignment.assignment.scopeId }}</td>
+                <td><button type="button" class="inline-btn danger" [disabled]="saving()" (click)="removeRole(assignment)">Remove</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="assignment-form">
+          <label><span>Assign active role</span>
+            <select name="roleToAssign" [(ngModel)]="roleToAssign">
+              <option value="">Choose a role</option>
+              <option *ngFor="let role of roles()" [value]="role.id">{{ role.name }}</option>
+            </select>
+          </label>
+          <div class="scope-display"><span>Assignment scope</span><strong>{{ scope()?.scopeType || 'Unavailable' }} · {{ scope()?.scopeId || '' }}</strong></div>
+          <button type="button" class="primary-btn" [disabled]="saving() || !roleToAssign || !scope()" (click)="assignRole()">Assign role</button>
+          <p class="form-note">To assign access at another restaurant or outlet, switch to that authorized context first.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><div><h2>Effective permissions</h2><p>Resolved by the server for each assigned scope.</p></div></div>
+        <p *ngIf="!user.effectivePermissions?.length" class="empty-state">No effective permissions are available for this account.</p>
+        <div *ngFor="let scopeAccess of user.effectivePermissions" class="scope-box">
+          <h3>{{ scopeAccess.scopeType }} · {{ scopeAccess.scopeId }}</h3>
+          <p *ngIf="!scopeAccess.capabilities.length">No permissions at this scope.</p>
+          <ul *ngIf="scopeAccess.capabilities.length">
+            <li *ngFor="let capability of scopeAccess.capabilities">{{ capability.domain }} · {{ capability.action }} · {{ capability.scope }}</li>
+          </ul>
+        </div>
+      </section>
+    </ng-container>
+  </ng-template>
+</section>

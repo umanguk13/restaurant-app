@@ -1,0 +1,88 @@
+<section class="item-management">
+  <header class="management-header">
+    <div>
+      <h2>Inventory items</h2>
+      <p>Manage item definitions and outlet ownership. Stock quantities change only through recorded stock operations.</p>
+    </div>
+    <button type="button" class="primary-btn" *ngIf="canCreate()" [disabled]="busy()" (click)="create()">Create item</button>
+  </header>
+
+  <p class="state-message" *ngIf="state() === 'context-required'">Select a restaurant to manage inventory items.</p>
+  <p class="state-message" *ngIf="state() === 'loading'">Loading inventory items and reference data...</p>
+  <p class="state-message error" *ngIf="state() === 'unauthorized' || state() === 'error'">{{ error() }}</p>
+  <p class="state-message success" role="status" *ngIf="success()">{{ success() }}</p>
+
+  <form class="item-filters" *ngIf="state() === 'ready' || state() === 'empty'" (ngSubmit)="applyFilters()">
+    <label>Search<input type="search" name="itemSearch" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Name, SKU, barcode" /></label>
+    <label>Category<select name="categoryFilter" [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event)"><option value="">All categories</option><option *ngFor="let category of categories()" [value]="category.id">{{ category.name }}</option></select></label>
+    <label>Item status<select name="itemStatus" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)"><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></label>
+    <button type="submit" class="secondary-btn">Apply filters</button>
+  </form>
+
+  <p class="state-message error" *ngIf="detailError()">{{ detailError() }}</p>
+  <p class="state-message" *ngIf="state() === 'empty'">No inventory items match these filters.</p>
+  <div class="item-management-grid" *ngIf="state() === 'ready' || state() === 'empty'">
+    <section class="panel item-list">
+      <header><h3>Items</h3><span>{{ total() }} matching</span></header>
+      <button type="button" class="item-row" *ngFor="let item of items()" [attr.aria-pressed]="selectedItem()?.id === item.id" (click)="select(item)">
+        <span><strong>{{ item.name }}</strong><small>{{ item.sku }} · {{ categoryName(item.categoryId) }}</small></span>
+        <span class="status-badge" [class.inactive]="item.status === 'INACTIVE'">{{ item.status }}</span>
+      </button>
+      <p class="helper-text" *ngIf="items().length === 0">No items on this page.</p>
+      <nav class="item-pagination" aria-label="Inventory item pages">
+        <button type="button" class="secondary-btn" [disabled]="page() <= 1 || state() === 'loading'" (click)="loadPage(page() - 1)">Previous</button>
+        <span>Page {{ page() }} of {{ totalPages() }}</span>
+        <button type="button" class="secondary-btn" [disabled]="page() >= totalPages() || state() === 'loading'" (click)="loadPage(page() + 1)">Next</button>
+      </nav>
+    </section>
+
+    <section class="panel item-detail">
+      <ng-container *ngIf="editorMode() === 'detail' && selectedItem() as item">
+        <header><h3>Item details</h3><button type="button" class="secondary-btn" *ngIf="canUpdate()" [disabled]="busy()" (click)="edit()">Edit</button></header>
+        <dl>
+          <dt>Name / SKU</dt><dd>{{ item.name }} / {{ item.sku }}</dd>
+          <dt>Description</dt><dd>{{ item.description || '—' }}</dd>
+          <dt>Category</dt><dd>{{ categoryName(item.categoryId) }}</dd>
+          <dt>Unit</dt><dd>{{ unitName(item.unitId) }}</dd>
+          <dt>Assignment</dt><dd>{{ outletName(item.outletId) }}</dd>
+          <dt>Type / status</dt><dd>{{ item.itemType }} / {{ item.status }}</dd>
+          <dt>Minimum / reorder / quantity</dt><dd>{{ item.minimumStockLevel }} / {{ item.reorderLevel }} / {{ item.reorderQuantity }}</dd>
+          <dt>Maximum</dt><dd>{{ item.maximumStockLevel ?? 'Not set' }}</dd>
+          <dt>Default cost / barcode</dt><dd>{{ item.defaultCost }} / {{ item.barcode || '—' }}</dd>
+          <dt>Tracking</dt><dd>Batch {{ item.trackBatch ? 'on' : 'off' }} · expiry {{ item.trackExpiry ? 'on' : 'off' }} · perishable {{ item.isPerishable ? 'yes' : 'no' }}</dd>
+        </dl>
+      </ng-container>
+      <form *ngIf="editorMode() !== 'detail'" [formGroup]="form" (ngSubmit)="save()">
+        <header><h3>{{ editorMode() === 'create' ? 'Create inventory item' : 'Edit inventory item' }}</h3></header>
+        <p class="helper-text">Changing item details never overwrites stock. Use opening stock, adjustment, transfer, or goods receipt workflows to change quantities.</p>
+        <div class="item-form-grid">
+          <label>SKU<input formControlName="sku" maxlength="120" required /></label>
+          <label>Name<input formControlName="name" maxlength="200" required /></label>
+          <label>Category<select formControlName="categoryId" required><option value="">Select category</option><option *ngFor="let category of categories()" [value]="category.id">{{ category.name }}</option></select></label>
+          <label>Unit of measure<select formControlName="unitId" required><option value="">Select unit</option><option *ngFor="let unit of units()" [value]="unit.id">{{ unit.name }} ({{ unit.code }}) · {{ unit.baseUnitCode || unit.code }} × {{ unit.conversionFactor }}</option></select></label>
+          <label>Description<input formControlName="description" maxlength="500" /></label>
+          <label>Type<select formControlName="itemType"><option *ngFor="let type of itemTypes" [value]="type">{{ type }}</option></select></label>
+          <label>Status<select formControlName="status"><option *ngFor="let status of itemStatuses" [value]="status">{{ status }}</option></select></label>
+          <label>Outlet assignment<select formControlName="outletId"><option value="">Shared across restaurant outlets</option><option *ngFor="let outlet of outlets()" [value]="outlet.id">{{ outlet.name }}</option></select></label>
+          <label>Minimum stock<input formControlName="minimumStockLevel" inputmode="decimal" required /></label>
+          <label>Reorder level<input formControlName="reorderLevel" inputmode="decimal" required /></label>
+          <label>Reorder quantity<input formControlName="reorderQuantity" inputmode="decimal" required /></label>
+          <label>Maximum stock<input formControlName="maximumStockLevel" inputmode="decimal" /></label>
+          <label>Default cost<input formControlName="defaultCost" inputmode="decimal" required /></label>
+          <label>Barcode<input formControlName="barcode" maxlength="120" /></label>
+        </div>
+        <div class="item-flags">
+          <label><input type="checkbox" formControlName="trackBatch" /> Track batch</label>
+          <label><input type="checkbox" formControlName="trackExpiry" /> Track expiry</label>
+          <label><input type="checkbox" formControlName="isPerishable" /> Perishable</label>
+        </div>
+        <p class="state-message error" *ngIf="error()">{{ error() }}</p>
+        <div class="item-form-actions">
+          <button type="submit" class="primary-btn" [disabled]="busy() || form.invalid">{{ busy() ? 'Saving...' : 'Save item' }}</button>
+          <button type="button" class="secondary-btn" [disabled]="busy()" (click)="cancelEdit()">Cancel</button>
+        </div>
+      </form>
+      <p class="helper-text" *ngIf="editorMode() === 'detail' && !selectedItem()">Select an item to view its persisted details.</p>
+    </section>
+  </div>
+</section>

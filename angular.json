@@ -30,6 +30,7 @@
               }
             ],
             "styles": [
+              "client/src/fonts.css",
               "client/src/styles.css"
             ],
             "scripts": []
@@ -92,6 +93,7 @@
               }
             ],
             "styles": [
+              "client/src/fonts.css",
               "client/src/styles.css"
             ],
             "scripts": []

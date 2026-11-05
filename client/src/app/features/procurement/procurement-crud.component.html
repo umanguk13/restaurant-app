@@ -1,0 +1,376 @@
+<main class="procurement-page">
+  <header class="hero-card">
+    <div>
+      <p class="eyebrow">Operations</p>
+      <h1>Procurement</h1>
+      <p class="subtitle">Operator-managed purchasing and receiving for the selected outlet.</p>
+    </div>
+    <div class="header-controls">
+      <label for="procurement-outlet">Outlet</label>
+      <select id="procurement-outlet" [ngModel]="outletId() ?? ''" (ngModelChange)="selectOutlet($event)">
+        <option value="">Select outlet</option>
+        <option *ngFor="let outlet of outlets()" [value]="outlet.id">{{ outlet.name }}</option>
+      </select>
+      <button type="button" class="secondary-btn" (click)="refresh()">Refresh</button>
+    </div>
+  </header>
+
+  <nav class="section-nav" aria-label="Procurement sections">
+    <button type="button" [class.active]="section() === 'suppliers'" (click)="selectSection('suppliers')">Suppliers</button>
+    <button type="button" [class.active]="section() === 'purchase-orders'" (click)="selectSection('purchase-orders')">Purchase Orders</button>
+    <button type="button" [class.active]="section() === 'goods-receipts'" (click)="selectSection('goods-receipts')">Goods Receipts</button>
+  </nav>
+
+  <p class="state-message error" role="alert" *ngIf="actionError()">{{ actionError() }}</p>
+  <p class="state-message success" role="status" *ngIf="actionSuccess()">{{ actionSuccess() }}</p>
+
+  <section class="panel" *ngIf="section() === 'suppliers'">
+    <div class="panel-header">
+      <div><h2>Suppliers</h2><p>Supplier records for the selected restaurant.</p></div>
+      <span>{{ supplierTotal() }} matching suppliers</span>
+      <button *ngIf="has('procurement-suppliers', 'CREATE', 'RESTAURANT')" type="button" class="primary-btn" (click)="createSupplier()">Create Supplier</button>
+    </div>
+    <form class="filter-bar" (ngSubmit)="applySupplierFilters()">
+      <label>Search suppliers
+        <input name="supplierSearch" type="search" maxlength="120" [ngModel]="supplierSearch()" (ngModelChange)="supplierSearch.set($event)" />
+      </label>
+      <label>Status
+        <select name="supplierStatus" [ngModel]="supplierStatus()" (ngModelChange)="supplierStatus.set($event)">
+          <option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="ALL">All</option>
+        </select>
+      </label>
+      <button type="submit" class="secondary-btn">Apply filters</button>
+    </form>
+    <p class="state-message error" role="alert" *ngIf="supplierError()">{{ supplierError() }}</p>
+    <p class="state-message" *ngIf="suppliersState() === 'loading'">Loading suppliers from Procurement...</p>
+    <p class="state-message" *ngIf="suppliersState() === 'context-required'">Select an organization, workspace, and restaurant.</p>
+    <p class="state-message" *ngIf="suppliersState() === 'empty'">No suppliers match the selected filters.</p>
+    <p class="state-message error" *ngIf="suppliersState() === 'unauthorized'">{{ suppliersError() }}</p>
+    <p class="state-message error" *ngIf="suppliersState() === 'error'">{{ suppliersError() }}</p>
+    <div class="table-wrapper" *ngIf="suppliersState() === 'ready'">
+      <table>
+        <thead><tr><th>Supplier</th><th>Code</th><th>Contact</th><th>Email</th><th>Phone</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let supplier of suppliers()">
+            <td><strong>{{ supplier.name }}</strong><small>{{ supplier.legalName }}</small></td>
+            <td>{{ supplier.code }}</td><td>{{ supplier.contactPerson || '—' }}</td>
+            <td>{{ supplier.email || '—' }}</td><td>{{ supplier.phone || '—' }}</td><td>{{ supplier.status }}</td>
+            <td><button type="button" class="inline-btn" (click)="openSupplier(supplier.id)">View</button>
+              <button *ngIf="has('procurement-suppliers', 'UPDATE', 'RESTAURANT')" type="button" class="inline-btn" (click)="editSupplier(supplier)">Edit</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <nav class="pagination" *ngIf="suppliersState() === 'ready' || suppliersState() === 'empty'" aria-label="Supplier pages">
+      <span>Page {{ supplierPage() }} of {{ supplierTotalPages() }}</span>
+      <button type="button" class="secondary-btn" [disabled]="supplierPage() <= 1" (click)="changeSupplierPage(supplierPage() - 1)">Previous</button>
+      <button type="button" class="secondary-btn" [disabled]="supplierPage() >= supplierTotalPages()" (click)="changeSupplierPage(supplierPage() + 1)">Next</button>
+    </nav>
+    <section class="panel detail-panel" *ngIf="selectedSupplier() as supplier">
+      <div class="panel-header"><div><h3>{{ supplier.name }}</h3><p>{{ supplier.code }} · {{ supplier.status }}</p></div>
+        <button type="button" class="inline-btn" (click)="selectedSupplier.set(null)">Close</button></div>
+      <p>{{ supplier.legalName || '—' }} · {{ supplier.contactPerson || '—' }}</p>
+      <p>{{ supplier.email || '—' }} · {{ supplier.phone || '—' }}</p>
+      <p>{{ supplier.city || '—' }}, {{ supplier.state || '—' }} · {{ supplier.currencyCode }}</p>
+      <div class="supplier-purchase-history">
+        <h3>Purchase order history</h3>
+        <p *ngIf="supplierPurchaseOrdersLoading()" role="status">Loading purchase order history...</p>
+        <p *ngIf="supplierPurchaseOrdersError()" class="error" role="alert">{{ supplierPurchaseOrdersError() }}</p>
+        <p *ngIf="!supplierPurchaseOrdersLoading() && !supplierPurchaseOrdersError() && supplierPurchaseOrders().length === 0">
+          No purchase orders for this supplier.
+        </p>
+        <ul *ngIf="supplierPurchaseOrders().length > 0">
+          <li *ngFor="let order of supplierPurchaseOrders()">
+            <strong>{{ order.poNumber }}</strong>
+            <span>{{ order.status }}</span>
+            <span>{{ order.orderDate | date: 'mediumDate' }}</span>
+            <span>{{ order.totalAmount }} {{ order.currencyCode }}</span>
+          </li>
+        </ul>
+        <div class="pager" *ngIf="supplierPurchaseOrdersTotalPages() > 1">
+          <button type="button" class="inline-btn" [disabled]="supplierPurchaseOrdersLoading() || supplierPurchaseOrdersPage() <= 1"
+            (click)="loadSupplierPurchaseHistory(supplier.id, supplierPurchaseOrdersPage() - 1)">Previous</button>
+          <span>Page {{ supplierPurchaseOrdersPage() }} of {{ supplierPurchaseOrdersTotalPages() }}</span>
+          <button type="button" class="inline-btn"
+            [disabled]="supplierPurchaseOrdersLoading() || supplierPurchaseOrdersPage() >= supplierPurchaseOrdersTotalPages()"
+            (click)="loadSupplierPurchaseHistory(supplier.id, supplierPurchaseOrdersPage() + 1)">Next</button>
+        </div>
+      </div>
+    </section>
+    <form class="panel form-grid" *ngIf="supplierEditorOpen()" [formGroup]="supplierForm" (ngSubmit)="saveSupplier()">
+      <div class="panel-header"><div><h3>{{ selectedSupplier() ? 'Edit Supplier' : 'Create Supplier' }}</h3><p>Supplier data is saved by the Procurement API.</p></div>
+        <button type="button" class="inline-btn" (click)="closeSupplierEditor()">Close</button></div>
+      <label>Supplier code<input formControlName="code" maxlength="80" required /></label>
+      <label>Name<input formControlName="name" maxlength="200" required /></label>
+      <label>Legal name<input formControlName="legalName" maxlength="200" /></label>
+      <label>Contact person<input formControlName="contactPerson" maxlength="200" /></label>
+      <label>Email<input formControlName="email" type="email" /></label>
+      <label>Phone<input formControlName="phone" maxlength="30" /></label>
+      <label>Alternate phone<input formControlName="alternatePhone" maxlength="30" /></label>
+      <label>Address line 1<input formControlName="addressLine1" maxlength="255" /></label>
+      <label>Address line 2<input formControlName="addressLine2" maxlength="255" /></label>
+      <label>City<input formControlName="city" maxlength="120" /></label>
+      <label>State<input formControlName="state" maxlength="120" /></label>
+      <label>Postal code<input formControlName="postalCode" maxlength="20" /></label>
+      <label>Country<input formControlName="country" maxlength="80" /></label>
+      <label>Tax identifier<input formControlName="taxIdentifier" maxlength="120" /></label>
+      <label>Payment terms<input formControlName="paymentTerms" maxlength="255" /></label>
+      <label>Credit limit<input formControlName="creditLimit" type="number" min="0" step="0.01" /></label>
+      <label>Currency code<input formControlName="currencyCode" maxlength="3" required /></label>
+      <label>Notes<textarea formControlName="notes" maxlength="1000"></textarea></label>
+      <label>Status<select formControlName="status"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></label>
+      <button type="submit" class="primary-btn" [disabled]="supplierSaving() || supplierForm.invalid">{{ supplierSaving() ? 'Saving...' : 'Save Supplier' }}</button>
+    </form>
+  </section>
+
+  <section class="workspace-grid" *ngIf="section() === 'purchase-orders'">
+    <section class="panel">
+      <div class="panel-header">
+        <div><h2>Purchase Orders</h2><p>Purchase orders scoped to the selected outlet.</p></div>
+        <form class="filter-bar" (ngSubmit)="applyPurchaseOrderFilters()">
+          <input class="search-input" type="search" aria-label="Search purchase orders" placeholder="Search orders..." maxlength="120" name="purchaseOrderSearch" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+          <select aria-label="Purchase order status" name="purchaseOrderStatus" [ngModel]="purchaseOrderStatus()" (ngModelChange)="purchaseOrderStatus.set($event)">
+            <option value="ALL">All statuses</option><option value="DRAFT">Draft</option><option value="SUBMITTED">Submitted</option>
+            <option value="APPROVED">Approved</option><option value="PARTIALLY_RECEIVED">Partially received</option>
+            <option value="RECEIVED">Received</option><option value="CANCELLED">Cancelled</option><option value="REJECTED">Rejected</option>
+          </select>
+          <button type="submit" class="secondary-btn">Apply</button>
+        </form>
+      </div>
+      <p class="state-message" *ngIf="purchaseOrdersState() === 'loading'">Loading purchase orders...</p>
+      <p class="state-message" *ngIf="purchaseOrdersState() === 'context-required'">Select an authorized outlet to view purchase orders.</p>
+      <p class="state-message" *ngIf="purchaseOrdersState() === 'empty'">No purchase orders are available for this outlet.</p>
+      <p class="state-message error" *ngIf="purchaseOrdersState() === 'unauthorized'">{{ purchaseOrdersError() }}</p>
+      <p class="state-message error" *ngIf="purchaseOrdersState() === 'error'">{{ purchaseOrdersError() }}</p>
+      <div class="table-wrapper" *ngIf="purchaseOrdersState() === 'ready'">
+        <table>
+          <thead><tr><th>PO Number</th><th>Supplier</th><th>Order date</th><th>Status</th><th>Total</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let po of filteredPurchaseOrders()">
+              <td><strong>{{ po.poNumber }}</strong></td>
+              <td>{{ supplierName(po.supplierId) }}</td>
+              <td>{{ po.orderDate | date:'mediumDate' }}</td>
+              <td><span class="status-badge">{{ po.status }}</span></td>
+              <td>{{ po.currencyCode }} {{ po.totalAmount }}</td>
+              <td><button type="button" class="inline-btn" [disabled]="busy()" (click)="openPurchaseOrder(po.id)">View</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav class="pagination" *ngIf="purchaseOrdersState() === 'ready' || purchaseOrdersState() === 'empty'" aria-label="Purchase order pages">
+        <span>Page {{ purchaseOrderPage() }} of {{ purchaseOrderTotalPages() }}</span>
+        <button type="button" class="secondary-btn" [disabled]="purchaseOrderPage() <= 1" (click)="changePurchaseOrderPage(purchaseOrderPage() - 1)">Previous</button>
+        <button type="button" class="secondary-btn" [disabled]="purchaseOrderPage() >= purchaseOrderTotalPages()" (click)="changePurchaseOrderPage(purchaseOrderPage() + 1)">Next</button>
+      </nav>
+    </section>
+
+    <section class="panel" *ngIf="has('procurement-purchase-orders', 'CREATE')">
+      <div class="panel-header"><div><h2>Create Purchase Order</h2><p>The backend assigns the PO number and calculates totals.</p></div></div>
+      <p class="helper-text" *ngIf="replenishmentHandoff()">Replenishment context is prefilled. Choose the supplier and enter unit cost; no purchase order has been created.</p>
+      <p class="state-message" *ngIf="inventoryState() === 'loading'">Loading restaurant inventory choices...</p>
+      <p class="state-message error" *ngIf="inventoryState() === 'unauthorized' || inventoryState() === 'error'">{{ inventoryError() }}</p>
+      <form class="form-grid" (ngSubmit)="createPurchaseOrder()">
+        <label>Supplier
+          <select name="supplier" required [ngModel]="supplierId()" (ngModelChange)="supplierId.set($event)">
+            <option value="">Select supplier</option>
+            <option *ngFor="let supplier of activeSuppliers()" [value]="supplier.id">{{ supplier.name }}</option>
+          </select>
+        </label>
+        <label>Inventory item
+          <select name="item" required [ngModel]="inventoryItemId()" (ngModelChange)="inventoryItemId.set($event)">
+            <option value="">Select item</option>
+            <option *ngFor="let item of inventoryItems()" [value]="item.id">{{ item.name }} ({{ item.sku }})</option>
+          </select>
+        </label>
+        <label>Quantity
+          <input name="quantity" type="number" min="0.000001" step="any" required [ngModel]="orderedQuantity()" (ngModelChange)="orderedQuantity.set($event)" />
+        </label>
+        <label>Unit cost
+          <input name="unitCost" type="number" min="0" step="any" required [ngModel]="unitCost()" (ngModelChange)="unitCost.set($event)" />
+        </label>
+        <label>Expected delivery
+          <input name="expectedDeliveryDate" type="date" [ngModel]="expectedDeliveryDate()" (ngModelChange)="expectedDeliveryDate.set($event)" />
+        </label>
+        <button type="submit" class="primary-btn" [disabled]="busy() || !canCreatePurchaseOrder()">
+          {{ busy() ? 'Saving...' : 'Create Purchase Order' }}
+        </button>
+      </form>
+      <p class="helper-text" *ngIf="inventoryState() === 'context-required'">Select an outlet to load its supported inventory choices.</p>
+      <p class="helper-text" *ngIf="!has('procurement-purchase-orders', 'CREATE')">You do not have permission to create purchase orders.</p>
+    </section>
+
+    <section class="panel detail-panel" *ngIf="selectedPurchaseOrder() as po">
+      <div class="panel-header"><div><h2>{{ po.poNumber }}</h2><p>{{ supplierName(po.supplierId) }} · {{ po.status }}</p></div><button type="button" class="inline-btn" [disabled]="busy()" (click)="selectedPurchaseOrder.set(null); editingPurchaseOrder.set(false)">Close</button></div>
+      <p>Ordered {{ po.orderDate | date:'mediumDate' }} · Expected {{ po.expectedDeliveryDate || '—' }}</p>
+      <p>Total: {{ po.currencyCode }} {{ po.totalAmount }}</p>
+      <div class="line-list">
+        <div *ngFor="let line of po.items">
+          <strong>{{ line.descriptionSnapshot }}</strong>
+          <span>{{ line.receivedQuantity }} / {{ line.orderedQuantity }} {{ unitLabel(line.unitId) }} · {{ line.unitCost }} / unit</span>
+        </div>
+      </div>
+      <form class="form-grid" *ngIf="editingPurchaseOrder()" #draftOrderForm="ngForm" (ngSubmit)="savePurchaseOrder(draftOrderForm)">
+        <label>Supplier
+          <select name="draftOrderSupplier" required [disabled]="busy()" [ngModel]="supplierId()" (ngModelChange)="supplierId.set($event)">
+            <option *ngFor="let supplier of activeSuppliers()" [value]="supplier.id">{{ supplier.name }}</option>
+          </select>
+        </label>
+        <label>Order date
+          <input name="draftOrderDate" type="date" required [disabled]="busy()" [ngModel]="purchaseOrderDate()"
+            (ngModelChange)="purchaseOrderDate.set($event)" />
+        </label>
+        <label>Expected delivery
+          <input name="draftExpectedDeliveryDate" type="date" [disabled]="busy()" [ngModel]="expectedDeliveryDate()" (ngModelChange)="expectedDeliveryDate.set($event)" />
+        </label>
+        <label>Currency code
+          <input name="draftOrderCurrency" maxlength="3" required [disabled]="busy()" [ngModel]="purchaseOrderCurrencyCode()"
+            (ngModelChange)="purchaseOrderCurrencyCode.set($event)" />
+        </label>
+        <label>Shipping amount
+          <input name="draftShippingAmount" type="number" min="0" step="any" [disabled]="busy()" [ngModel]="purchaseOrderShippingAmount()"
+            (ngModelChange)="purchaseOrderShippingAmount.set($event)" />
+        </label>
+        <label>Order notes
+          <textarea name="draftOrderNotes" maxlength="1000" [disabled]="busy()" [ngModel]="purchaseOrderNotes()"
+            (ngModelChange)="purchaseOrderNotes.set($event)"></textarea>
+        </label>
+        <label>Terms and conditions
+          <textarea name="draftOrderTerms" maxlength="2000" [disabled]="busy()" [ngModel]="purchaseOrderTerms()"
+            (ngModelChange)="purchaseOrderTerms.set($event)"></textarea>
+        </label>
+        <section class="draft-po-lines" aria-label="Draft purchase order lines">
+          <h3>Draft line items</h3>
+          <div class="draft-po-line" *ngFor="let line of draftPurchaseOrderLines(); let index = index; trackBy: trackDraftLine">
+            <label>Inventory item
+              <select [name]="'draftItem' + index" required [ngModel]="line.inventoryItemId"
+                [disabled]="busy()"
+                (ngModelChange)="setDraftLineItem(index, $event)">
+                <option value="">Select item</option>
+                <option *ngFor="let item of inventoryItems()" [value]="item.id">{{ item.name }} ({{ item.sku }})</option>
+              </select>
+            </label>
+            <label>Unit
+              <select [name]="'draftUnit' + index" required [ngModel]="line.unitId"
+                [disabled]="busy()"
+                (ngModelChange)="updateDraftLine(index, { unitId: $event })">
+                <option *ngFor="let unit of unitsForDraftLine(line.inventoryItemId)" [value]="unit.id">{{ unit.symbol || unit.code }}</option>
+              </select>
+            </label>
+            <label>Quantity
+              <input [name]="'draftQuantity' + index" type="number" min="0.000001" step="any" required
+                [disabled]="busy()"
+                [ngModel]="line.orderedQuantity" (ngModelChange)="updateDraftLine(index, { orderedQuantity: $event })" />
+            </label>
+            <label>Unit cost
+              <input [name]="'draftUnitCost' + index" type="number" min="0" step="any" required
+                [disabled]="busy()"
+                [ngModel]="line.unitCost" (ngModelChange)="updateDraftLine(index, { unitCost: $event })" />
+            </label>
+            <label>Discount
+              <input [name]="'draftDiscount' + index" type="number" min="0" step="any"
+                [disabled]="busy()"
+                [ngModel]="line.discountAmount" (ngModelChange)="updateDraftLine(index, { discountAmount: $event })" />
+            </label>
+            <label>Tax
+              <input [name]="'draftTax' + index" type="number" min="0" step="any"
+                [disabled]="busy()"
+                [ngModel]="line.taxAmount" (ngModelChange)="updateDraftLine(index, { taxAmount: $event })" />
+            </label>
+            <label>Line notes
+              <textarea [name]="'draftNotes' + index" maxlength="1000"
+                [disabled]="busy()"
+                [ngModel]="line.notes" (ngModelChange)="updateDraftLine(index, { notes: $event })"></textarea>
+            </label>
+            <button type="button" class="secondary-btn danger" [disabled]="busy()" (click)="removeDraftPurchaseOrderLine(index)">Remove line</button>
+          </div>
+          <button type="button" class="secondary-btn" [disabled]="busy()" (click)="addDraftPurchaseOrderLine()">Add line</button>
+        </section>
+        <p class="state-message error" role="alert" *ngIf="draftOrderForm.dirty && draftValidationError() as validationError">{{ validationError }}</p>
+        <button type="submit" class="primary-btn" [disabled]="busy() || draftOrderForm.invalid || !draftOrderForm.dirty || !!draftValidationError() || !has('procurement-purchase-orders', 'UPDATE')">
+          {{ busy() ? 'Saving...' : 'Save Draft' }}
+        </button>
+        <button type="button" class="secondary-btn" [disabled]="busy()" (click)="editingPurchaseOrder.set(false)">Cancel edit</button>
+      </form>
+      <div class="actions">
+        <button *ngIf="po.status === 'DRAFT' && has('procurement-purchase-orders', 'UPDATE')" type="button" class="secondary-btn" [disabled]="busy()" (click)="editPurchaseOrder(po)">Edit draft</button>
+        <button *ngIf="po.status === 'DRAFT' && has('procurement-purchase-orders', 'SUBMIT')" type="button" class="secondary-btn" [disabled]="busy()" (click)="submitPurchaseOrder(po)">Submit</button>
+        <button *ngIf="po.status === 'SUBMITTED' && has('procurement-purchase-orders', 'APPROVE', 'RESTAURANT')" type="button" class="primary-btn" [disabled]="busy()" (click)="approvePurchaseOrder(po)">Approve</button>
+        <label *ngIf="po.status === 'SUBMITTED' && (has('procurement-purchase-orders', 'REJECT', 'RESTAURANT') || has('procurement-purchase-orders', 'CANCEL', 'RESTAURANT'))">
+          Reason <input name="purchaseOrderReason" maxlength="500" [ngModel]="purchaseOrderReason()" (ngModelChange)="purchaseOrderReason.set($event)" />
+        </label>
+        <button *ngIf="po.status === 'SUBMITTED' && has('procurement-purchase-orders', 'REJECT', 'RESTAURANT')" type="button" class="secondary-btn danger" [disabled]="busy() || !purchaseOrderReason().trim()" (click)="rejectPurchaseOrder(po)">Reject</button>
+        <button *ngIf="(po.status === 'DRAFT' || po.status === 'SUBMITTED' || po.status === 'APPROVED') && has('procurement-purchase-orders', 'CANCEL', 'RESTAURANT')" type="button" class="secondary-btn danger" [disabled]="busy() || !purchaseOrderReason().trim()" (click)="cancelPurchaseOrder(po)">Cancel Order</button>
+      </div>
+    </section>
+  </section>
+
+  <section class="workspace-grid" *ngIf="section() === 'goods-receipts'">
+    <section class="panel">
+      <div class="panel-header"><div><h2>Goods Receipts</h2><p>Receive against approved purchase orders at this outlet.</p></div>
+        <form class="filter-bar" (ngSubmit)="applyReceiptFilters()">
+          <input aria-label="Search receipt number" name="receiptSearch" type="search" [ngModel]="receiptSearch()" (ngModelChange)="receiptSearch.set($event)" placeholder="Receipt number" />
+          <select aria-label="Receipt status" name="receiptStatus" [ngModel]="receiptStatus()" (ngModelChange)="receiptStatus.set($event)">
+            <option value="ALL">All statuses</option><option value="DRAFT">Draft</option><option value="POSTED">Posted</option><option value="CANCELLED">Cancelled</option>
+          </select><button type="submit" class="secondary-btn">Apply</button>
+        </form>
+      </div>
+      <p class="state-message" *ngIf="goodsReceiptsState() === 'loading'">Loading goods receipts...</p>
+      <p class="state-message" *ngIf="goodsReceiptsState() === 'context-required'">Select an authorized outlet to view goods receipts.</p>
+      <p class="state-message" *ngIf="goodsReceiptsState() === 'empty'">No goods receipts are available for this outlet.</p>
+      <p class="state-message error" *ngIf="goodsReceiptsState() === 'unauthorized' || goodsReceiptsState() === 'error'">{{ goodsReceiptsError() }}</p>
+      <div class="table-wrapper" *ngIf="goodsReceiptsState() === 'ready'">
+        <table>
+          <thead><tr><th>Receipt</th><th>Purchase order</th><th>Received</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let receipt of goodsReceipts()">
+              <td><strong>{{ receipt.receiptNumber }}</strong></td>
+              <td>{{ receipt.purchaseOrderId }}</td>
+              <td>{{ receipt.receivedAt | date:'medium' }}</td>
+              <td><span class="status-badge">{{ receipt.status }}</span></td>
+              <td><button type="button" class="inline-btn" (click)="openReceipt(receipt.id)">View</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav class="pagination" *ngIf="goodsReceiptsState() === 'ready' || goodsReceiptsState() === 'empty'" aria-label="Goods receipt pages">
+        <span>Page {{ receiptPage() }} of {{ receiptTotalPages() }}</span>
+        <button type="button" class="secondary-btn" [disabled]="receiptPage() <= 1" (click)="changeReceiptPage(receiptPage() - 1)">Previous</button>
+        <button type="button" class="secondary-btn" [disabled]="receiptPage() >= receiptTotalPages()" (click)="changeReceiptPage(receiptPage() + 1)">Next</button>
+      </nav>
+    </section>
+
+    <section class="panel" *ngIf="has('procurement-goods-receipts', 'CREATE')">
+      <div class="panel-header"><div><h2>Create Goods Receipt</h2><p>Only accepted quantities enter Inventory when posted.</p></div></div>
+      <form class="form-grid" (ngSubmit)="createGoodsReceipt()">
+        <label>Approved purchase order
+          <select name="receiptPo" required [ngModel]="receiptPurchaseOrderId()" (ngModelChange)="receiptPurchaseOrderId.set($event)">
+            <option value="">Select purchase order</option>
+            <option *ngFor="let po of eligiblePurchaseOrders()" [value]="po.id">{{ po.poNumber }} · {{ po.status }}</option>
+          </select>
+        </label>
+        <label>Accepted quantity
+          <input name="acceptedQuantity" type="number" min="0.000001" step="any" required [ngModel]="acceptedQuantity()" (ngModelChange)="acceptedQuantity.set($event)" />
+        </label>
+        <button type="submit" class="primary-btn" [disabled]="busy() || !has('procurement-goods-receipts', 'CREATE') || !eligiblePurchaseOrders().length">
+          {{ busy() ? 'Saving...' : 'Create Draft Receipt' }}
+        </button>
+      </form>
+      <p class="helper-text" *ngIf="!eligiblePurchaseOrders().length">An approved or partially received purchase order is required.</p>
+    </section>
+
+    <section class="panel detail-panel" *ngIf="selectedReceipt() as receipt">
+      <div class="panel-header"><div><h2>{{ receipt.receiptNumber }}</h2><p>Goods Receipt · {{ receipt.status }}</p></div><button type="button" class="inline-btn" (click)="selectedReceipt.set(null)">Close</button></div>
+      <p>Purchase order: {{ receipt.purchaseOrderId }}</p>
+      <div class="line-list">
+        <div *ngFor="let item of receipt.items">
+          <strong>{{ itemName(item.inventoryItemId) }}</strong>
+          <span>Received {{ item.receivedQuantity }} · accepted {{ item.acceptedQuantity }} · rejected {{ item.rejectedQuantity }} · unit cost {{ item.unitCost }}</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button *ngIf="receipt.status === 'DRAFT' && canPostReceipt()" type="button" class="primary-btn" [disabled]="busy()" (click)="postReceipt(receipt)">Post Receipt</button>
+        <button *ngIf="receipt.status !== 'CANCELLED' && canCancelReceipt()" type="button" class="secondary-btn danger" [disabled]="busy()" (click)="cancelReceipt(receipt)">Cancel Receipt</button>
+      </div>
+    </section>
+  </section>
+</main>

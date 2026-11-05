@@ -1,0 +1,86 @@
+<section class="recipes-workspace" *ngIf="canRead(); else denied">
+  <header class="recipes-header">
+    <div><h2>Recipes</h2><p>Versioned outlet recipes and theoretical consumption previews. Preview never changes stock.</p></div>
+    <button type="button" class="secondary-btn" (click)="load()">Refresh</button>
+  </header>
+  <p class="state-message error" *ngIf="error()">{{ error() }}</p>
+  <p class="state-message success" *ngIf="notice()">{{ notice() }}</p>
+  <div class="recipes-grid">
+    <section class="panel recipe-list">
+      <header><h3>Recipe versions</h3><button *ngIf="canManage()" type="button" class="secondary-btn" (click)="clear()">New draft</button></header>
+      <form class="recipe-filters" (ngSubmit)="applyFilters()">
+        <label>Search<input type="search" name="recipeSearch" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Recipe or menu item" /></label>
+        <label>Status<select name="recipeStatus" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)"><option value="ALL">All statuses</option><option value="DRAFT">Draft</option><option value="ACTIVE">Active</option><option value="ARCHIVED">Archived</option></select></label>
+        <button type="submit" class="secondary-btn">Apply</button>
+      </form>
+      <p class="helper-text" *ngIf="listLoading()">Loading recipe versions...</p>
+      <button type="button" class="recipe-list-row" *ngFor="let recipe of recipes()" (click)="select(recipe)">
+        <span><strong>{{ recipe.name }}</strong><small>{{ recipe.menuItemName }} · v{{ recipe.version }} · {{ recipe.componentCount }} components</small></span>
+        <span class="status-badge">{{ recipe.status }}</span>
+      </button>
+      <p *ngIf="!listLoading() && recipes().length === 0" class="helper-text">No recipe versions match these filters.</p>
+      <nav class="recipe-pagination" aria-label="Recipe pages">
+        <button type="button" class="secondary-btn" [disabled]="listLoading() || page() <= 1" (click)="load(page() - 1)">Previous</button>
+        <span>{{ total() }} recipes · page {{ page() }} of {{ totalPages() }}</span>
+        <button type="button" class="secondary-btn" [disabled]="listLoading() || page() >= totalPages()" (click)="load(page() + 1)">Next</button>
+      </nav>
+    </section>
+    <section class="panel recipe-editor" *ngIf="canManage() && (!selectedId() || selectedRecipe()?.status === 'DRAFT')">
+      <h3>{{ selectedId() ? 'Edit draft' : 'Create recipe draft' }}</h3>
+      <p class="helper-text" *ngIf="selectedId()">Only drafts can be edited. Active and archived versions are immutable.</p>
+      <form (ngSubmit)="save()">
+        <div class="recipe-fields">
+          <label>Menu item ID<input name="menuItemId" required [disabled]="!!selectedId()" [ngModel]="menuItemId()" (ngModelChange)="menuItemId.set($event)" /></label>
+          <label>Recipe name<input name="name" required maxlength="200" [ngModel]="name()" (ngModelChange)="name.set($event)" /></label>
+          <label>Description<input name="description" maxlength="1000" [ngModel]="description()" (ngModelChange)="description.set($event)" /></label>
+          <label>Yield quantity<input name="yieldQuantity" type="number" min="0.000001" step="any" required [ngModel]="yieldQuantity()" (ngModelChange)="setYieldQuantity($event)" /></label>
+          <label>Yield unit<select name="yieldUnitId" required [ngModel]="yieldUnitId()" (ngModelChange)="yieldUnitId.set($event)"><option *ngFor="let unit of units()" [value]="unit.id">{{ unit.name }} ({{ unit.code }})</option></select></label>
+        </div>
+        <h4>Components</h4>
+        <div class="component-editor" *ngFor="let component of components(); let i = index">
+          <label>Inventory item ID<input [name]="'item-' + i" required [ngModel]="component.inventoryItemId" (ngModelChange)="updateComponent(i, 'inventoryItemId', $event)" /></label>
+          <label>Quantity<input [name]="'quantity-' + i" type="number" min="0.000001" step="any" required [ngModel]="component.quantity" (ngModelChange)="updateComponent(i, 'quantity', $event)" /></label>
+          <label>Unit<select [name]="'unit-' + i" required [ngModel]="component.unitId" (ngModelChange)="updateComponent(i, 'unitId', $event)"><option *ngFor="let unit of units()" [value]="unit.id">{{ unit.name }} ({{ unit.code }})</option></select></label>
+          <label>Waste %<input [name]="'waste-' + i" type="number" min="0" max="99.9999" step="any" [ngModel]="component.wastePercent" (ngModelChange)="updateComponent(i, 'wastePercent', $event)" /></label>
+          <label>Notes<input [name]="'notes-' + i" maxlength="500" [ngModel]="component.notes" (ngModelChange)="updateComponent(i, 'notes', $event)" /></label>
+          <button type="button" class="secondary-btn" [disabled]="components().length <= 1" (click)="removeComponent(i)">Remove</button>
+        </div>
+        <div class="recipe-actions">
+          <button type="button" class="secondary-btn" [disabled]="components().length >= 100" (click)="addComponent()">Add component</button>
+          <button type="submit" class="primary-btn" [disabled]="busy()">{{ busy() ? 'Saving...' : 'Save draft' }}</button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <section class="panel recipe-detail" *ngIf="selectedRecipe() as selected">
+    <h3>Recipe details · {{ selected.name }} v{{ selected.version }}</h3>
+    <p>{{ selected.menuItemName }} · {{ selected.status }} · yield {{ selected.yieldQuantity }} {{ selected.yieldUnit.symbol || selected.yieldUnit.code }}</p>
+    <p *ngIf="selected.description">{{ selected.description }}</p>
+    <p class="helper-text" *ngIf="!selectedDetail()">Loading persisted recipe components...</p>
+    <ul *ngIf="selectedDetail() as detail">
+      <li *ngFor="let component of detail.components">
+        {{ component.itemName }} ({{ component.sku }}) — {{ component.quantity }} {{ component.unit.symbol || component.unit.code }}
+        · {{ component.wastePercent }}% waste · {{ component.convertedBaseQuantity }} {{ component.baseUnit }} base quantity
+      </li>
+    </ul>
+  </section>
+  <section class="panel recipe-actions-panel" *ngIf="selectedId()">
+    <h3>Version actions and consumption preview</h3>
+    <ng-container *ngIf="selectedRecipe() as selected">
+      <div class="recipe-actions">
+        <button type="button" class="primary-btn" *ngIf="canManage()" [disabled]="busy() || selected.status !== 'DRAFT'" (click)="activate(selected)">Activate version</button>
+        <button type="button" class="secondary-btn" *ngIf="canManage()" [disabled]="busy() || selected.status === 'ARCHIVED'" (click)="archive(selected)">Archive version</button>
+        <label>Preview quantity<input type="number" min="0.000001" step="any" [ngModel]="previewQuantity()" (ngModelChange)="setPreviewQuantity($event)" /></label>
+        <button type="button" class="secondary-btn" *ngIf="canPreview()" [disabled]="busy() || selected.status !== 'ACTIVE'" (click)="preview(selected)">Calculate preview</button>
+      </div>
+    </ng-container>
+    <p class="helper-text" *ngIf="previewResult()">Theoretical only — stock was not mutated.</p>
+    <div class="preview-lines" *ngIf="previewResult() as result">
+      <div class="preview-row" *ngFor="let line of result.lines"><strong>{{ line.itemName }} ({{ line.sku }})</strong><span>{{ line.requiredQuantity }} {{ line.unit.symbol || line.unit.code }}</span><small>{{ line.requiredBaseQuantity }} {{ line.baseUnit }} including {{ line.wastePercent }}% waste</small></div>
+    </div>
+  </section>
+</section>
+<ng-template #denied>
+  <p class="state-message" *ngIf="authorizationLoading(); else forbidden">Checking recipe permissions...</p>
+  <ng-template #forbidden><p class="state-message">You do not have permission to read recipes for this outlet.</p></ng-template>
+</ng-template>

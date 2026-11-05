@@ -1,24 +1,33 @@
 <section class="login-screen">
   <div class="brand-panel">
-    <p class="eyebrow">Infraspace ERP</p>
-    <h1>Real Estate Command Center</h1>
-    <p>Operations, inquiries, sales, accounts, and reporting in one workspace.</p>
+    <p class="eyebrow">RestaurantOS</p>
+    <h1>Operations dashboard for food service teams</h1>
+    <p>POS, service flow, inventory, staff permissions, and multi-outlet restaurant performance in one workspace.</p>
+
+    <ul class="feature-list">
+      <li>Live tables, orders, and kitchen dispatch</li>
+      <li>Outlet-level inventory and procurement</li>
+      <li>Role-based access across all restaurants</li>
+    </ul>
   </div>
 
   <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
     <h2>Sign in</h2>
 
     <label>
-      <span>Username</span>
-      <input type="text" formControlName="username" placeholder="admin" />
+      <span>Email</span>
+      <input type="email" formControlName="email" autocomplete="username" placeholder="name@restaurant.com" />
     </label>
 
     <label>
       <span>Password</span>
-      <input type="password" formControlName="password" placeholder="password123" />
+      <input type="password" formControlName="password" autocomplete="current-password" placeholder="Enter your password" />
     </label>
 
     <p class="error" *ngIf="errorMessage()">{{ errorMessage() }}</p>
+    <p class="error" role="status" *ngIf="!errorMessage() && authService.logoutError() as logoutError">
+      {{ logoutError.userMessage }} Your local session was cleared, but the server could not confirm revocation.
+    </p>
 
     <button type="submit" [disabled]="loading()">{{ loading() ? 'Signing in...' : 'Login' }}</button>
   </form>

@@ -1,0 +1,176 @@
+<section class="menu-page">
+  <header class="page-header">
+    <div><p class="eyebrow">Catalog</p><h1>Menu & Catalog</h1></div>
+    <label class="filter-group">Pricing mode
+      <select [ngModel]="pricingMode()" (ngModelChange)="updatePricingMode($event)" [disabled]="savingAdministration() || !context().restaurantId || !!context().outletId">
+        <option value="COMMON_WITH_OVERRIDES">Common pricing with outlet overrides</option>
+        <option value="INDEPENDENT_OUTLET">Independent outlet pricing</option>
+      </select>
+    </label>
+  </header>
+
+  <div *ngIf="requestError()" class="notice error-notice" role="alert">{{ requestError() }}</div>
+  <div class="summary-grid">
+    <article class="summary-card"><label>Items in selected menu</label><strong>{{ summary().totalItems }}</strong></article>
+    <article class="summary-card"><label>Active on this page</label><strong>{{ summary().activeItems }}</strong></article>
+    <article class="summary-card"><label>Categories loaded</label><strong>{{ summary().categories }}</strong></article>
+  </div>
+
+  <nav class="tab-nav" aria-label="Catalog sections">
+    <button type="button" class="tab" [class.active]="activeTab() === 'items'" (click)="activeTab.set('items')">Items</button>
+    <button type="button" class="tab" [class.active]="activeTab() === 'categories'" (click)="activeTab.set('categories')">Categories</button>
+  </nav>
+
+  <div *ngIf="activeTab() === 'items'" class="section-shell">
+    <div class="toolbar">
+      <div class="filter-group search-box">
+        <label for="catalogSearch">Search items</label>
+        <input id="catalogSearch" type="search" [value]="searchTerm()" (input)="onSearchInput($event)" placeholder="Search menu items..." />
+      </div>
+    </div>
+    <p *ngIf="loading()" role="status">Loading catalog…</p>
+    <div class="content-grid" *ngIf="!loading()">
+      <div class="menu-grid">
+        <article class="menu-card" *ngFor="let item of filteredItems()" (click)="selectItem(item)">
+          <div class="item-copy">
+            <div class="title-row"><strong>{{ item.name }}</strong><span class="status-badge" [ngClass]="item.status === 'ACTIVE' ? 'active' : 'inactive'">{{ item.status }}</span></div>
+            <small>{{ getCategoryName(item.categoryId) }} · {{ item.sku }}</small>
+            <p>{{ item.description || 'No description' }}</p>
+            <div class="meta-row"><span>{{ formatPrice(item) }}</span><span>{{ item.isAvailable ? 'Available' : 'Unavailable' }}</span></div>
+          </div>
+        </article>
+        <p *ngIf="!filteredItems().length" class="empty-row">{{ searchTerm() ? 'No items match this search.' : 'No items in the selected menu.' }}</p>
+      </div>
+
+      <aside class="panel detail-panel" *ngIf="selectedItem() as item">
+        <div class="panel-header"><h2>{{ item.name }}</h2></div>
+        <div class="detail-body">
+          <div class="detail-row"><label>SKU</label><strong>{{ item.sku }}</strong></div>
+          <div class="detail-row"><label>Category</label><strong>{{ getCategoryName(item.categoryId) }}</strong></div>
+          <div class="detail-row"><label>Price</label><strong>{{ formatPrice(item) }}</strong></div>
+          <div class="detail-row"><label>Product type</label><strong>{{ item.itemType }}</strong></div>
+          <div class="detail-row"><label>Availability</label><strong>{{ item.isAvailable ? 'Available' : 'Unavailable' }}</strong></div>
+          <div class="detail-row"><label>Status</label><strong>{{ item.status }}</strong></div>
+        </div>
+        <p *ngIf="administrationLoading()" role="status">Loading item administration...</p>
+        <p *ngIf="administrationError()" class="notice error-notice" role="alert">{{ administrationError() }}</p>
+        <p *ngIf="administrationMessage()" role="status">{{ administrationMessage() }}</p>
+
+        <div *ngIf="administration()">
+        <section class="detail-row">
+          <strong>Outlet assignments</strong>
+          <small>Items without an explicit assignment are not orderable at an outlet.</small>
+          <label *ngFor="let outlet of outlets()">
+            <input type="checkbox" [checked]="isOutletSelected(outlet.id)" (change)="onOutletCheckbox(outlet.id, $event)" />
+            {{ outlet.name }} <small *ngIf="isAssigned(outlet.id)">(assigned)</small>
+          </label>
+          <button type="button" class="secondary-btn" [disabled]="savingAdministration() || selectedOutletIds().length === 0" (click)="assignSelectedOutlets()">Assign selected outlets</button>
+          <button type="button" class="secondary-btn" [disabled]="savingAdministration() || outlets().length === 0" (click)="assignAllOutlets()">Assign to all eligible outlets</button>
+          <div *ngFor="let assignment of administration()?.availability">
+            <ng-container *ngIf="assignment.outletId && assignment.isAvailable">
+              <span>{{ outletName(assignment.outletId) }}</span>
+              <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="removeOutlet(assignment.outletId)">Remove</button>
+            </ng-container>
+          </div>
+        </section>
+
+        <section class="detail-row">
+          <strong>Variants</strong>
+          <div *ngFor="let variant of administration()?.variants">
+            {{ variant.name }} · {{ variant.sku }} · {{ variant.status }}
+            <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="setVariantStatus(variant.id, variant.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')">
+              {{ variant.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}
+            </button>
+          </div>
+          <label>Variant name<input [ngModel]="newVariantName()" (ngModelChange)="newVariantName.set($event)" /></label>
+          <label>Variant SKU<input [ngModel]="newVariantSku()" (ngModelChange)="newVariantSku.set($event)" /></label>
+          <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="createVariant()">Add variant</button>
+        </section>
+
+        <section class="detail-row">
+          <strong>Set price</strong>
+          <div *ngFor="let price of administration()?.prices">
+            {{ variantName(price.variantId) }} · {{ outletName(price.outletId) }} · {{ price.currency }} {{ price.price }}
+          </div>
+          <label>Variant
+            <select [ngModel]="priceVariantId()" (ngModelChange)="priceVariantId.set($event)">
+              <option value="">Base item</option>
+              <option *ngFor="let variant of administration()?.variants" [value]="variant.id">{{ variant.name }}</option>
+            </select>
+          </label>
+          <label>Outlet
+            <select [ngModel]="priceOutletId()" (ngModelChange)="priceOutletId.set($event)">
+              <option value="" [disabled]="pricingMode() === 'INDEPENDENT_OUTLET'">Common price</option>
+              <option *ngFor="let outlet of outlets()" [value]="outlet.id">{{ outlet.name }}</option>
+            </select>
+          </label>
+          <label>Amount<input inputmode="decimal" [ngModel]="priceAmount()" (ngModelChange)="priceAmount.set($event)" /></label>
+          <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="savePrice()">Save price</button>
+        </section>
+
+        <section class="detail-row">
+          <strong>Modifier groups</strong>
+          <div *ngFor="let group of administration()?.modifierGroups">
+            <ng-container *ngIf="attachedGroup(group)">
+              <strong>{{ group.name }}</strong>
+              <small>{{ group.status }} · {{ group.selectionType }} · {{ group.minSelections }}–{{ group.maxSelections }} selections</small>
+              <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="setModifierGroupStatus(group.id, group.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')">
+                {{ group.status === 'ACTIVE' ? 'Deactivate group' : 'Activate group' }}
+              </button>
+              <ul><li *ngFor="let modifier of group.modifiers">
+                {{ modifier.name }} ({{ modifier.priceAdjustment }}) · {{ modifier.status }}
+                <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="setModifierStatus(modifier.id, modifier.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')">
+                  {{ modifier.status === 'ACTIVE' ? 'Deactivate' : 'Activate' }}
+                </button>
+              </li></ul>
+              <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="detachModifierGroup(group.id)">Detach group</button>
+            </ng-container>
+          </div>
+          <label>Attach existing group
+            <select [ngModel]="attachGroupId()" (ngModelChange)="attachGroupId.set($event)">
+              <option value="">Select a group</option>
+              <option *ngFor="let group of administration()?.modifierGroups" [disabled]="attachedGroup(group)" [value]="group.id">{{ group.name }}</option>
+            </select>
+          </label>
+          <button type="button" class="secondary-btn" [disabled]="savingAdministration() || !attachGroupId()" (click)="attachModifierGroup()">Attach group</button>
+          <label>New group name<input [ngModel]="newGroupName()" (ngModelChange)="newGroupName.set($event)" /></label>
+          <label>New group code<input [ngModel]="newGroupCode()" (ngModelChange)="newGroupCode.set($event)" /></label>
+          <label>Selection type
+            <select [ngModel]="newGroupSelectionType()" (ngModelChange)="setNewGroupSelectionType($event)">
+              <option value="MULTIPLE">Multiple</option>
+              <option value="SINGLE">Single</option>
+            </select>
+          </label>
+          <label>Minimum selections<input type="number" min="0" [ngModel]="newGroupMinSelections()" (ngModelChange)="newGroupMinSelections.set($event)" /></label>
+          <label>Maximum selections<input type="number" min="1" [ngModel]="newGroupMaxSelections()" (ngModelChange)="newGroupMaxSelections.set($event)" /></label>
+          <label>Required
+            <input type="checkbox" [ngModel]="newGroupRequired()" (ngModelChange)="newGroupRequired.set($event)" />
+          </label>
+          <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="createModifierGroup()">Create and attach group</button>
+          <label>Modifier group
+            <select [ngModel]="newModifierGroupId()" (ngModelChange)="newModifierGroupId.set($event)">
+              <option value="">Select an attached group</option>
+              <option *ngFor="let group of administration()?.modifierGroups" [disabled]="!attachedGroup(group)" [value]="group.id">{{ group.name }}</option>
+            </select>
+          </label>
+          <label>Modifier name<input [ngModel]="newModifierName()" (ngModelChange)="newModifierName.set($event)" /></label>
+          <label>Modifier code<input [ngModel]="newModifierCode()" (ngModelChange)="newModifierCode.set($event)" /></label>
+          <label>Price adjustment<input inputmode="decimal" [ngModel]="newModifierAdjustment()" (ngModelChange)="newModifierAdjustment.set($event)" /></label>
+          <button type="button" class="secondary-btn" [disabled]="savingAdministration()" (click)="createModifier()">Add modifier</button>
+        </section>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div *ngIf="activeTab() === 'categories'" class="section-shell">
+    <div class="category-list">
+      <article class="category-card" *ngFor="let category of categories()">
+        <div class="category-head"><strong>{{ category.name }}</strong><span class="status-badge" [ngClass]="category.status === 'ACTIVE' ? 'active' : 'inactive'">{{ category.status }}</span></div>
+        <p>{{ category.description || 'No description' }}</p>
+        <small>{{ categoryItemCount(category.id) }} items on this page</small>
+      </article>
+      <p *ngIf="!categories().length" class="empty-row">No categories in the selected menu.</p>
+    </div>
+  </div>
+</section>
