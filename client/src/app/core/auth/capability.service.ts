@@ -180,8 +180,11 @@ export class CapabilityService {
   }
 
   canForScope(required: Capability, scopeId: string): boolean {
-    if (!this.contextContainsScope(required.scope, scopeId)) return false;
-    return this.hasCapabilityInScope(required, required.scope, scopeId);
+    return this.canAtScope(required, required.scope, scopeId);
+  }
+
+  canAtScope(required: Capability, scopeType: Capability['scope'], scopeId: string): boolean {
+    return this.hasCapabilityInScope(required, scopeType, scopeId);
   }
 
   private hasCapabilityInScope(

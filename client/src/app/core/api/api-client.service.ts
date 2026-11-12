@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Inject, Injectable } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 import { normalizeApiError } from './api-error';
@@ -22,13 +22,13 @@ export class ApiClientService {
       .pipe(catchError(this.normalizeError));
   }
 
-  getPage<T>(path: string, query?: Record<string, string | number | boolean | undefined>): Observable<PagedResponse<T>> {
-    return this.http.get<PagedResponse<T>>(this.url(path), { params: this.toHttpParams(query) })
+  getPage<T>(path: string, query?: Record<string, string | number | boolean | undefined>, context?: HttpContext): Observable<PagedResponse<T>> {
+    return this.http.get<PagedResponse<T>>(this.url(path), { params: this.toHttpParams(query), context })
       .pipe(catchError(this.normalizeError));
   }
 
-  post<T>(path: string, body: unknown, headers?: HttpHeaders): Observable<ApiResponse<T>> {
-    return this.http.post<ApiResponse<T>>(this.url(path), body, { headers })
+  post<T>(path: string, body: unknown, headers?: HttpHeaders, context?: HttpContext): Observable<ApiResponse<T>> {
+    return this.http.post<ApiResponse<T>>(this.url(path), body, { headers, context })
       .pipe(catchError(this.normalizeError));
   }
 

@@ -6,14 +6,15 @@ import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
 import { normalizeApiError } from '../../core/api/api-error';
 import { CapabilityService } from '../../core/auth/capability.service';
 import { TenantContextService } from '../../core/services/tenant-context.service';
-import { AccessApiService, AccessRole, AccessScope, AccessUser, AccountStatus } from './access-api.service';
+import { AccessApiService, AccessPermission, AccessRole, AccessScope, AccessUser, AccountStatus } from './access-api.service';
+import { PermissionMatrixComponent, PermissionMatrixEntry } from './permission-matrix.component';
 
 type UserViewMode = 'list' | 'detail' | 'new' | 'edit';
 
 @Component({
   selector: 'app-users-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PermissionMatrixComponent],
   templateUrl: './users.component.html',
   styleUrl: './users.component.scss',
 })
@@ -34,6 +35,29 @@ export class UsersComponent implements OnInit, OnDestroy {
   readonly users = signal<AccessUser[]>([]);
   readonly roles = signal<AccessRole[]>([]);
   readonly selectedUser = signal<AccessUser | null>(null);
+  readonly permissionCatalog = signal<AccessPermission[]>([]);
+  readonly permissionCatalogNotice = signal('');
+  readonly permissionCatalogLoading = signal(false);
+  readonly effectivePermissionMatrices = computed(() => {
+    const scopeRank: Record<AccessScope, number> = { ORGANIZATION: 0, WORKSPACE: 1, RESTAURANT: 2, OUTLET: 3 };
+    return (this.selectedUser()?.effectivePermissions ?? []).map((scope) => {
+      const available = new Map(this.permissionCatalog().filter((permission) => permission.status === 'ACTIVE')
+        .map((permission) => [`${permission.domain}:${permission.action}:${permission.scope}`, permission]));
+      for (const capability of scope.capabilities) {
+        const key = `${capability.domain}:${capability.action}:${capability.scope}`;
+        if (!available.has(key)) available.set(key, {
+          ...capability, id: key, name: capability.domain, code: key, description: null, status: 'ACTIVE',
+        });
+      }
+      const entries: PermissionMatrixEntry[] = [...available.values()].map((permission) => ({
+        ...permission,
+        checked: scope.capabilities.some((capability) => capability.domain === permission.domain &&
+          capability.action === permission.action && scopeRank[capability.scope] <= scopeRank[permission.scope]),
+        disabled: true,
+      }));
+      return { ...scope, entries };
+    });
+  });
   readonly page = signal(1);
   readonly pageSize = 20;
   readonly totalPages = signal(1);
@@ -77,6 +101,7 @@ export class UsersComponent implements OnInit, OnDestroy {
         this.password = '';
       } else if (id) {
         this.loadUser(id);
+        this.loadPermissionCatalog();
       } else {
         this.loadUsers(this.search());
       }
@@ -88,6 +113,7 @@ export class UsersComponent implements OnInit, OnDestroy {
       this.loadUsers(this.search());
       const id = this.route.snapshot.paramMap.get('id');
       if (id) this.loadUser(id);
+      if (id) this.loadPermissionCatalog();
     });
 
     this.accessApi.listRoles({ page: 1, pageSize: 100, status: 'ACTIVE' }).pipe(takeUntil(this.destroyed)).subscribe({
@@ -279,6 +305,29 @@ export class UsersComponent implements OnInit, OnDestroy {
     return status.toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase());
   }
 
+  assignedRestaurantLabel(user: AccessUser): string {
+    const outletRestaurantIds = this.tenant.authorizedOutlets()
+      .filter((outlet) => user.roleAssignments?.some((item) =>
+        item.assignment.scopeType === 'OUTLET' && item.assignment.scopeId === outlet.id))
+      .map((outlet) => outlet.restaurantId);
+    const restaurantIds = new Set([
+      ...(user.roleAssignments ?? [])
+        .filter((item) => item.assignment.scopeType === 'RESTAURANT')
+        .map((item) => item.assignment.scopeId),
+      ...outletRestaurantIds,
+    ]);
+    if (restaurantIds.size > 1) return 'Multiple assigned restaurants';
+    const restaurantId = [...restaurantIds][0];
+    if (restaurantId) {
+      return this.tenant.authorizedRestaurants().find((restaurant) => restaurant.id === restaurantId)?.name
+        ?? 'Assigned restaurant unavailable in the current authorized context';
+    }
+    return (user.roleAssignments ?? []).some((item) =>
+      item.assignment.scopeType === 'ORGANIZATION' || item.assignment.scopeType === 'WORKSPACE')
+      ? 'Broader organization or workspace scope'
+      : 'No restaurant assignment';
+  }
+
   private loadUser(id: string): void {
     this.loading.set(true);
     this.error.set('');
@@ -300,6 +349,36 @@ export class UsersComponent implements OnInit, OnDestroy {
         this.error.set(normalizeApiError(error).message);
         this.loading.set(false);
       },
+    });
+  }
+
+  private loadPermissionCatalog(): void {
+    this.permissionCatalog.set([]);
+    this.permissionCatalogNotice.set('');
+    const organizationId = this.tenant.organizationId();
+    if (!organizationId) {
+      this.permissionCatalogNotice.set('The permission catalog requires an authenticated organization. Only server-returned effective permissions are shown.');
+      return;
+    }
+    this.permissionCatalogLoading.set(true);
+    this.capabilities.loadForScope('ORGANIZATION', organizationId).pipe(takeUntil(this.destroyed)).subscribe((loaded) => {
+      if (!loaded || !this.capabilities.canForScope({ domain: 'permissions', action: 'READ', scope: 'ORGANIZATION' }, organizationId)) {
+        this.permissionCatalogLoading.set(false);
+        this.permissionCatalogNotice.set(loaded
+          ? 'You cannot view the full permission catalog. Only server-returned effective permissions are shown.'
+          : 'Permission catalog access could not be verified. Only server-returned effective permissions are shown.');
+        return;
+      }
+      this.accessApi.listPermissions().pipe(takeUntil(this.destroyed)).subscribe({
+        next: (permissions) => {
+          this.permissionCatalog.set(permissions);
+          this.permissionCatalogLoading.set(false);
+        },
+        error: (error: unknown) => {
+          this.permissionCatalogLoading.set(false);
+          this.permissionCatalogNotice.set(`The permission catalog could not be loaded: ${normalizeApiError(error).message} Only server-returned effective permissions are shown.`);
+        },
+      });
     });
   }
 

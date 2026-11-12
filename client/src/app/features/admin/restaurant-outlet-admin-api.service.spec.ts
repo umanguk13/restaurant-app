@@ -1,15 +1,19 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/tokens/api-base-url.token';
-import { TenantContextService } from '../../core/services/tenant-context.service';
+import { TenantContext, TenantContextService } from '../../core/services/tenant-context.service';
 import { RestaurantOutletAdminApiService } from './restaurant-outlet-admin-api.service';
+import { ORGANIZATION_SCOPE_REQUEST } from '../../core/interceptors/http-context.tokens';
+import { authInterceptor } from '../../core/interceptors/auth.interceptor';
+import { AuthService } from '../../core/services/auth.service';
+import { API_LOGGING_ENABLED } from '../../core/api/api-runtime.tokens';
 
 describe('RestaurantOutletAdminApiService', () => {
   const apiBaseUrl = 'https://api.example.test/api/v1';
-  const context = signal({
+  const context = signal<TenantContext>({
     organizationId: 'organization-1',
     workspaceId: 'workspace-1',
     restaurantId: 'restaurant-1',
@@ -17,14 +21,25 @@ describe('RestaurantOutletAdminApiService', () => {
   });
   let service: RestaurantOutletAdminApiService;
   let http: HttpTestingController;
+  const workspaces = [
+    { id: 'workspace-1', organizationId: 'organization-1', status: 'ACTIVE' },
+    { id: 'workspace-2', organizationId: 'organization-1', status: 'ACTIVE' },
+    { id: 'foreign-workspace', organizationId: 'organization-2', status: 'ACTIVE' },
+    { id: 'inactive-workspace', organizationId: 'organization-1', status: 'INACTIVE' },
+  ];
 
   beforeEach(() => {
+    context.set({
+      organizationId: 'organization-1', workspaceId: 'workspace-1', restaurantId: 'restaurant-1', outletId: 'outlet-1',
+    });
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        { provide: AuthService, useValue: { getToken: () => 'test-access-token' } },
+        { provide: API_LOGGING_ENABLED, useValue: false },
         { provide: API_BASE_URL, useValue: apiBaseUrl },
-        { provide: TenantContextService, useValue: { context } },
+        { provide: TenantContextService, useValue: { context, workspaces: () => workspaces } },
       ],
     });
     service = TestBed.inject(RestaurantOutletAdminApiService);
@@ -131,6 +146,26 @@ describe('RestaurantOutletAdminApiService', () => {
     expect((await updateOutlet).data.name).toBe('Updated Outlet');
   });
 
+  it('requests the entire authorized organization instead of the selected workspace', async () => {
+    const result = firstValueFrom(service.listRestaurants({
+      page: 1, pageSize: 20, sortBy: 'name', sortOrder: 'asc', organizationId: 'organization-1',
+    }));
+    const request = http.expectOne((candidate) => candidate.url === `${apiBaseUrl}/restaurants`);
+    expect(request.request.params.has('workspaceId')).toBeFalse();
+    expect(request.request.context.get(ORGANIZATION_SCOPE_REQUEST)).toBeTrue();
+    expect(request.request.headers.has('Authorization')).toBeTrue();
+    expect(request.request.headers.get('X-Organization-Id')).toBe('organization-1');
+    expect(request.request.headers.has('X-Workspace-Id')).toBeFalse();
+    expect(request.request.headers.has('X-Restaurant-Id')).toBeFalse();
+    expect(request.request.headers.has('X-Outlet-Id')).toBeFalse();
+    request.flush({
+      data: [{ id: 'restaurant-2', workspaceId: 'workspace-2' }],
+      pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+    });
+
+    expect((await result).data[0].workspaceId).toBe('workspace-2');
+  });
+
   it('rejects parent scopes that differ from the authorized selected context before making a request', () => {
     expect(() => service.listRestaurants({
       page: 1,
@@ -141,7 +176,7 @@ describe('RestaurantOutletAdminApiService', () => {
       workspaceId: 'workspace-1',
     })).toThrowError(/authenticated organization/);
     expect(() => service.createRestaurant({
-      workspaceId: 'workspace-2',
+      workspaceId: 'not-an-authorized-workspace',
       name: 'Invalid parent',
       code: 'INVALID',
       timezone: 'UTC',
@@ -165,6 +200,31 @@ describe('RestaurantOutletAdminApiService', () => {
       timezone: 'UTC',
       currency: 'INR',
     })).toThrowError(/selected restaurant/);
+    http.expectNone(() => true);
+  });
+
+  for (const workspaceId of [null, 'workspace-1']) {
+    it(`creates under a form-selected workspace with global workspace ${workspaceId ?? 'unselected'}`, async () => {
+      context.update((current) => ({ ...current, workspaceId }));
+      const result = firstValueFrom(service.createRestaurant({
+        workspaceId: 'workspace-2', name: 'New Restaurant', code: 'NEW',
+        timezone: 'UTC', currency: 'USD', locale: 'en-US',
+      }));
+      const request = http.expectOne(`${apiBaseUrl}/restaurants`);
+      expect(request.request.body.workspaceId).toBe('workspace-2');
+      expect(request.request.context.get(ORGANIZATION_SCOPE_REQUEST)).toBeTrue();
+      request.flush({ data: { id: 'created', workspaceId: 'workspace-2' } });
+      expect((await result).data.workspaceId).toBe('workspace-2');
+      expect(context().workspaceId).toBe(workspaceId);
+    });
+  }
+
+  it('rejects empty, inactive, unknown and cross-organization workspaces before HTTP submission', () => {
+    for (const workspaceId of ['', 'inactive-workspace', 'foreign-workspace', 'unknown']) {
+      expect(() => service.createRestaurant({
+        workspaceId, name: 'Invalid', code: 'INVALID', timezone: 'UTC', currency: 'USD', locale: 'en-US',
+      })).toThrowError(/authorized parent workspace/);
+    }
     http.expectNone(() => true);
   });
 });

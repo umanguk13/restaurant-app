@@ -91,7 +91,7 @@ export class NavigationService {
       icon: '◖',
       section: 'administration',
       children: [
-        { id: 'restaurant', label: 'Restaurants', icon: '▯', route: '/restaurant', feature: 'restaurant', requiredCapability: organizationCapability('restaurants'), requiredContextLevel: 'WORKSPACE' },
+        { id: 'restaurant', label: 'Restaurants', icon: '▯', route: '/restaurant', feature: 'restaurant', requiredCapability: organizationCapability('restaurants'), requiredContextLevel: 'ORGANIZATION' },
         { id: 'outlets', label: 'Outlets', icon: '▰', route: '/outlets', feature: 'outlets', requiredCapability: restaurantCapability('outlets'), requiredContextLevel: 'RESTAURANT' },
         { id: 'users', label: 'Users', icon: '▱', route: '/users', feature: 'users', requiredCapability: organizationCapability('users'), requiredContextLevel: 'ORGANIZATION' },
         { id: 'roles', label: 'Roles & Permissions', icon: '▲', route: '/roles', feature: 'roles', requiredCapability: organizationCapability('roles'), requiredContextLevel: 'ORGANIZATION' },

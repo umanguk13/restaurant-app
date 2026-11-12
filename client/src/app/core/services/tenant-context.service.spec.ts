@@ -96,6 +96,27 @@ describe('TenantContextService', () => {
     expect(service.context().outletId).toBeNull();
     expect(service.restorationNotice()).toContain('no longer available');
   });
+
+  it('pins a restaurant-bound user to the server-assigned restaurant while allowing authorized outlet changes', () => {
+    service.initializeFromUser(user);
+    service.setContextOptions({
+      ...contextOptions(),
+      restaurantBoundRestaurantId: 'restaurant-1',
+    });
+
+    expect(service.context()).toEqual({
+      organizationId: 'organization-1',
+      workspaceId: 'workspace-1',
+      restaurantId: 'restaurant-1',
+      outletId: null,
+    });
+    expect(service.isRestaurantBound()).toBeTrue();
+    expect(() => service.selectWorkspace(null)).toThrowError(/cannot change workspace/);
+    expect(() => service.selectRestaurant(null)).toThrowError(/cannot change restaurant/);
+
+    service.selectOutlet('outlet-1');
+    expect(service.context().outletId).toBe('outlet-1');
+  });
 });
 
 function contextOptions() {

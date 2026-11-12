@@ -7,6 +7,7 @@ import { TenantContextService } from '../services/tenant-context.service';
 import { CapabilityService } from '../auth/capability.service';
 import { capabilityGuard } from './capability.guard';
 import { API_BASE_URL } from '../tokens/api-base-url.token';
+import { routes } from '../../app.routes';
 
 describe('capabilityGuard', () => {
   beforeEach(() => TestBed.configureTestingModule({
@@ -99,6 +100,83 @@ describe('capabilityGuard', () => {
     } as unknown as ActivatedRouteSnapshot, state)) as Observable<boolean | UrlTree>);
 
     expect((result as UrlTree).toString()).toBe('/context');
+  });
+
+  function evaluateRestaurantRoute(path: string): Observable<boolean | UrlTree> {
+    TestBed.inject(TenantContextService).initializeFromUser({
+      id: 'admin-1', organizationId: 'organization-1', email: 'admin@example.test',
+      firstName: 'Test', lastName: 'Admin', status: 'ACTIVE',
+    });
+    const route = routes.find((candidate) => candidate.path === '')?.children
+      ?.find((candidate) => candidate.path === path);
+    if (!route) throw new Error(`Missing restaurant route: ${path}`);
+    return TestBed.runInInjectionContext(() => capabilityGuard({
+      data: route.data ?? {},
+      pathFromRoot: [{ routeConfig: { path: '' } }, { routeConfig: route }],
+    } as unknown as ActivatedRouteSnapshot, TestBed.inject(Router).routerState.snapshot)) as Observable<boolean | UrlTree>;
+  }
+
+  it('allows the restaurant directory without a selected location after checking the organization grant', () => {
+    let result: boolean | UrlTree | undefined;
+    evaluateRestaurantRoute('restaurant').subscribe((value) => result = value);
+
+    expect(result).toBeUndefined();
+    const request = TestBed.inject(HttpTestingController).expectOne((candidate) =>
+      candidate.url.endsWith('/auth/capabilities') &&
+      candidate.params.get('scopeType') === 'ORGANIZATION' &&
+      candidate.params.get('scopeId') === 'organization-1',
+    );
+    request.flush({ data: {
+      scopeType: 'ORGANIZATION', scopeId: 'organization-1',
+      capabilities: [{ domain: 'restaurants', action: 'READ', scope: 'ORGANIZATION' }],
+    } });
+
+    expect(result).toBeTrue();
+    expect(TestBed.inject(TenantContextService).context()).toEqual({
+      organizationId: 'organization-1', workspaceId: null, restaurantId: null, outletId: null,
+    });
+  });
+
+  it('denies the restaurant directory when the organization restaurant grant is absent', () => {
+    let result: boolean | UrlTree | undefined;
+    evaluateRestaurantRoute('restaurant').subscribe((value) => result = value);
+    TestBed.inject(HttpTestingController).expectOne((candidate) =>
+      candidate.url.endsWith('/auth/capabilities'),
+    ).flush({ data: { scopeType: 'ORGANIZATION', scopeId: 'organization-1', capabilities: [] } });
+
+    expect(result?.toString()).toBe('/forbidden');
+  });
+
+  it('surfaces a directory capability-load failure instead of granting access', () => {
+    let result: boolean | UrlTree | undefined;
+    evaluateRestaurantRoute('restaurant').subscribe((value) => result = value);
+    TestBed.inject(HttpTestingController).expectOne((candidate) =>
+      candidate.url.endsWith('/auth/capabilities'),
+    ).flush({ error: { code: 'UNAVAILABLE', message: 'Unavailable.' } }, {
+      status: 503, statusText: 'Service Unavailable',
+    });
+
+    expect(result?.toString()).toBe('/context-error');
+  });
+
+  it('opens the creation form without selecting a global workspace while retaining organization authorization', async () => {
+    const result = firstValueFrom(evaluateRestaurantRoute('restaurant/new'));
+    TestBed.inject(HttpTestingController).expectOne((candidate) =>
+      candidate.url.endsWith('/auth/capabilities'),
+    ).flush({ data: {
+      scopeType: 'ORGANIZATION', scopeId: 'organization-1',
+      capabilities: [{ domain: 'restaurants', action: 'READ', scope: 'ORGANIZATION' }],
+    } });
+    expect(await result).toBeTrue();
+    expect(TestBed.inject(TenantContextService).workspaceId()).toBeNull();
+  });
+
+  it('still denies direct access to restaurant creation without organization restaurant read access', async () => {
+    const result = firstValueFrom(evaluateRestaurantRoute('restaurant/new'));
+    TestBed.inject(HttpTestingController).expectOne((candidate) =>
+      candidate.url.endsWith('/auth/capabilities'),
+    ).flush({ data: { scopeType: 'ORGANIZATION', scopeId: 'organization-1', capabilities: [] } });
+    expect((await result).toString()).toBe('/forbidden');
   });
 
   it('waits for backend capabilities before allowing navigation', () => {

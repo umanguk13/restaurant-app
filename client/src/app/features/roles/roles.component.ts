@@ -2,18 +2,19 @@ import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, Subject, concatMap, debounceTime, distinctUntilChanged, forkJoin, from, map, takeUntil, toArray } from 'rxjs';
+import { Observable, Subject, catchError, concatMap, debounceTime, distinctUntilChanged, forkJoin, from, map, of, switchMap, takeUntil, toArray } from 'rxjs';
 import { normalizeApiError } from '../../core/api/api-error';
 import { CapabilityService } from '../../core/auth/capability.service';
 import { TenantContextService } from '../../core/services/tenant-context.service';
 import { AccessApiService, AccessPermission, AccessRole, RoleStatus } from '../access/access-api.service';
+import { PermissionMatrixChange, PermissionMatrixComponent, PermissionMatrixEntry } from '../access/permission-matrix.component';
 
 type RoleViewMode = 'list' | 'detail' | 'new' | 'edit';
 
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PermissionMatrixComponent],
   templateUrl: './roles.component.html',
   styleUrl: './roles.component.scss',
 })
@@ -32,6 +33,7 @@ export class RolesComponent implements OnInit, OnDestroy {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly permissionCatalogNotice = signal('');
   readonly roles = signal<AccessRole[]>([]);
   readonly role = signal<AccessRole | null>(null);
   readonly permissions = signal<AccessPermission[]>([]);
@@ -41,24 +43,25 @@ export class RolesComponent implements OnInit, OnDestroy {
   readonly permissionSearch = signal('');
   readonly roleStatusOptions: RoleStatus[] = ['ACTIVE', 'INACTIVE'];
   readonly isSystemRole = computed(() => this.role()?.code === 'INITIAL_ADMIN');
-  readonly permissionGroups = computed(() => {
+  readonly permissionEntries = computed<PermissionMatrixEntry[]>(() => {
     const term = this.permissionSearch().trim().toLowerCase();
-    const groups = new Map<string, AccessPermission[]>();
-    for (const permission of this.permissions()) {
-      if (permission.status !== 'ACTIVE') continue;
-      if (term && ![permission.domain, permission.action, permission.scope, permission.name, permission.code].join(' ').toLowerCase().includes(term)) continue;
-      const current = groups.get(permission.domain) ?? [];
-      current.push(permission);
-      groups.set(permission.domain, current);
-    }
-    return Array.from(groups.entries())
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([domain, permissions]) => ({ domain, permissions: permissions.sort((left, right) => left.scope.localeCompare(right.scope) || left.action.localeCompare(right.action)) }));
+    const active = this.permissions().filter((permission) => permission.status === 'ACTIVE');
+    const matchingRows = new Set(active.filter((permission) =>
+      [permission.domain, permission.name, permission.code, permission.scope, permission.action]
+        .join(' ').toLowerCase().includes(term)).map((permission) => `${permission.domain}:${permission.scope}`));
+    return active.filter((permission) => matchingRows.has(`${permission.domain}:${permission.scope}`)).map((permission) => ({
+          ...permission,
+          checked: this.assignedPermissionIds().has(permission.id),
+          disabled: !this.canChangePermission(permission),
+        }));
   });
+  readonly canSaveRole = computed(() => (this.mode() === 'new' || Boolean(this.role())) &&
+    this.hasOrganizationCapability('roles', this.mode() === 'new' ? 'CREATE' : 'UPDATE'));
 
   draft = { name: '', code: '', description: '', status: 'ACTIVE' as RoleStatus };
 
   ngOnInit(): void {
+    this.loadAdministrationCapabilities();
     this.searchChanges.pipe(
       debounceTime(250),
       distinctUntilChanged(),
@@ -90,6 +93,7 @@ export class RolesComponent implements OnInit, OnDestroy {
     });
 
     this.tenant.contextChanged$.pipe(takeUntil(this.destroyed)).subscribe(() => {
+      this.loadAdministrationCapabilities();
       this.roles.set([]);
       this.loadRoles(this.search());
       const id = this.route.snapshot.paramMap.get('id');
@@ -112,21 +116,70 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   togglePermission(permission: AccessPermission): void {
-    if (this.isSystemRole()) return;
+    this.changePermissions({ ids: [permission.id], checked: !this.assignedPermissionIds().has(permission.id) });
+  }
+
+  changePermissions(change: PermissionMatrixChange): void {
+    const permissions = change.ids.map((id) => this.permissions().find((permission) => permission.id === id));
+    if (!permissions.length || permissions.some((permission) => !permission || !this.canChangePermission(permission))) {
+      this.error.set('You do not have permission to change one or more selected actions.');
+      return;
+    }
     const next = new Set(this.assignedPermissionIds());
-    if (next.has(permission.id)) next.delete(permission.id);
-    else next.add(permission.id);
+    for (const id of change.ids) {
+      if (change.checked) next.add(id);
+      else next.delete(id);
+    }
     this.assignedPermissionIds.set(next);
+  }
+
+  private canChangePermission(permission: AccessPermission): boolean {
+    if (!['new', 'edit'].includes(this.mode()) || this.isSystemRole() || this.saving() ||
+        this.loading() || permission.status !== 'ACTIVE' || !this.canSaveRole()) return false;
+    const removing = this.originalPermissionIds().has(permission.id);
+    const organizationId = this.tenant.organizationId();
+    return this.hasOrganizationCapability('permissions', removing ? 'REMOVE' : 'ASSIGN') &&
+      (removing || Boolean(organizationId && this.capabilities.canAtScope(permission, 'ORGANIZATION', organizationId)));
+  }
+
+  private hasOrganizationCapability(domain: string, action: string): boolean {
+    const organizationId = this.tenant.organizationId();
+    return Boolean(organizationId && this.capabilities.canForScope({ domain, action, scope: 'ORGANIZATION' }, organizationId));
+  }
+
+  private loadAdministrationCapabilities(): void {
+    const organizationId = this.tenant.organizationId();
+    if (!organizationId) {
+      this.error.set('An authenticated organization is required to manage roles.');
+      return;
+    }
+    this.capabilities.loadForScope('ORGANIZATION', organizationId).pipe(takeUntil(this.destroyed)).subscribe((loaded) => {
+      if (!loaded) this.error.set('Role editing permissions could not be verified. Changes are disabled.');
+    });
   }
 
   saveRole(): void {
     if (this.saving()) return;
+    if (this.loading()) {
+      this.error.set('Wait for the role and permissions to finish loading before saving.');
+      return;
+    }
     if (!this.draft.name.trim()) {
       this.error.set('A role name is required.');
       return;
     }
     if (this.isSystemRole()) {
       this.error.set('The initial administrator role is system-critical and cannot be changed.');
+      return;
+    }
+    if (!this.canSaveRole()) {
+      this.error.set('You do not have permission to save this role.');
+      return;
+    }
+    const changed = this.permissions().filter((permission) =>
+      this.assignedPermissionIds().has(permission.id) !== this.originalPermissionIds().has(permission.id));
+    if (changed.some((permission) => !this.canChangePermission(permission))) {
+      this.error.set('You do not have permission to save one or more permission changes.');
       return;
     }
     const organizationId = this.tenant.organizationId();
@@ -195,6 +248,10 @@ export class RolesComponent implements OnInit, OnDestroy {
   updateStatus(status: RoleStatus): void {
     const role = this.role();
     if (!role || this.saving() || this.isSystemRole() || status === role.status) return;
+    if (!this.canSaveRole()) {
+      this.error.set('You do not have permission to change this role status.');
+      return;
+    }
     if (status === 'INACTIVE' && !window.confirm(`Deactivate ${role.name}? Users will lose its effective permissions.`)) return;
     this.saving.set(true);
     this.error.set('');
@@ -236,12 +293,14 @@ export class RolesComponent implements OnInit, OnDestroy {
     this.pendingPermissionSaveError = '';
     forkJoin({
       role: this.accessApi.getRole(id),
-      permissions: this.accessApi.listPermissions(),
+      permissions: this.requestPermissionCatalog(),
       assigned: this.accessApi.listRolePermissions(id),
     }).pipe(takeUntil(this.destroyed)).subscribe({
       next: ({ role, permissions, assigned }) => {
         this.role.set(role);
-        this.permissions.set(permissions);
+        const catalog = new Map(permissions.map((permission) => [permission.id, permission]));
+        for (const { permission } of assigned) catalog.set(permission.id, permission);
+        this.permissions.set([...catalog.values()]);
         const ids = new Set(assigned.map(({ permission }) => permission.id));
         this.assignedPermissionIds.set(ids);
         this.originalPermissionIds.set(new Set(ids));
@@ -261,7 +320,7 @@ export class RolesComponent implements OnInit, OnDestroy {
 
   private loadPermissionCatalog(): void {
     this.loading.set(true);
-    this.accessApi.listPermissions().pipe(takeUntil(this.destroyed)).subscribe({
+    this.requestPermissionCatalog().pipe(takeUntil(this.destroyed)).subscribe({
       next: (permissions) => {
         this.permissions.set(permissions);
         this.assignedPermissionIds.set(new Set());
@@ -273,6 +332,29 @@ export class RolesComponent implements OnInit, OnDestroy {
         this.error.set(normalizeApiError(error).message);
       },
     });
+  }
+
+  private requestPermissionCatalog(): Observable<AccessPermission[]> {
+    this.permissionCatalogNotice.set('');
+    const organizationId = this.tenant.organizationId();
+    if (!organizationId) {
+      this.permissionCatalogNotice.set('The permission catalog requires an authenticated organization.');
+      return of([]);
+    }
+    return this.capabilities.loadForScope('ORGANIZATION', organizationId).pipe(
+      switchMap((loaded) => {
+        if (!loaded || !this.hasOrganizationCapability('permissions', 'READ')) {
+          this.permissionCatalogNotice.set(loaded
+            ? 'You cannot view the full permission catalog. Only existing role permissions are shown.'
+            : 'Permission catalog access could not be verified. Only existing role permissions are shown.');
+          return of([]);
+        }
+        return this.accessApi.listPermissions().pipe(catchError((error: unknown) => {
+          this.permissionCatalogNotice.set(`The permission catalog could not be loaded: ${normalizeApiError(error).message} Only existing role permissions are shown.`);
+          return of([]);
+        }));
+      }),
+    );
   }
 
   private savePermissionChanges(role: AccessRole, existed: boolean): Observable<void> {

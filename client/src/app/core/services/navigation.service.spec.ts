@@ -36,6 +36,19 @@ describe('NavigationService', () => {
     });
   });
 
+  it('exposes the restaurant directory with organization access and no selected location', () => {
+    const visible = service.visibleForContext('ORGANIZATION', (required) =>
+      required.domain === 'restaurants' && required.action === 'READ' && required.scope === 'ORGANIZATION',
+    );
+
+    expect(visible.map((item) => item.id)).toEqual(['restaurant']);
+    expect(service.requirementForRoute('restaurant')?.requiredContextLevel).toBe('ORGANIZATION');
+    expect(service.requirementsForContext('ORGANIZATION')).toContain({
+      domain: 'restaurants', action: 'READ', scope: 'ORGANIZATION',
+    });
+    expect(service.visibleForContext('ORGANIZATION', () => false)).toEqual([]);
+  });
+
   it('requires restaurant-scoped kitchen read while keeping the KDS outlet context-bound', () => {
     const kitchen = service.requirementForRoute('kitchen');
     expect(kitchen?.requiredCapability).toEqual({

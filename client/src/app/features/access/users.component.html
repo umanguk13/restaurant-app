@@ -88,6 +88,7 @@
         </div>
         <div class="meta-grid">
           <div><label>Organization</label><strong>{{ user.organizationId }}</strong></div>
+          <div><label>Assigned restaurant</label><strong>{{ assignedRestaurantLabel(user) }}</strong></div>
           <div><label>Created</label><strong>{{ user.createdAt | date:'medium' }}</strong></div>
           <div><label>Account status</label><strong>{{ getStatusLabel(user.status) }}</strong></div>
           <label><span>Change status</span>
@@ -129,14 +130,15 @@
       </section>
 
       <section class="panel">
-        <div class="panel-header"><div><h2>Effective permissions</h2><p>Resolved by the server for each assigned scope.</p></div></div>
+        <div class="panel-header"><div><h2>Effective permissions</h2><p>Resolved by the server for each assigned scope. These toggles are read-only; change access through role assignments and role permissions.</p></div></div>
+        <p class="form-note">On means granted; off means not granted. A dash means the action is unavailable. All access summarizes available actions for that feature and permission scope only.</p>
+        <p *ngIf="permissionCatalogLoading()" role="status">Loading permission catalog...</p>
+        <p *ngIf="permissionCatalogNotice()" role="status">{{ permissionCatalogNotice() }}</p>
         <p *ngIf="!user.effectivePermissions?.length" class="empty-state">No effective permissions are available for this account.</p>
-        <div *ngFor="let scopeAccess of user.effectivePermissions" class="scope-box">
+        <div *ngFor="let scopeAccess of effectivePermissionMatrices()" class="scope-box">
           <h3>{{ scopeAccess.scopeType }} · {{ scopeAccess.scopeId }}</h3>
           <p *ngIf="!scopeAccess.capabilities.length">No permissions at this scope.</p>
-          <ul *ngIf="scopeAccess.capabilities.length">
-            <li *ngFor="let capability of scopeAccess.capabilities">{{ capability.domain }} · {{ capability.action }} · {{ capability.scope }}</li>
-          </ul>
+          <app-permission-matrix *ngIf="scopeAccess.entries.length" [entries]="scopeAccess.entries" />
         </div>
       </section>
     </ng-container>

@@ -301,6 +301,7 @@ tbody tr {
 
 .scope-box {
   display: grid;
+  min-width: 0;
   gap: 10px;
   margin-top: 12px;
 }

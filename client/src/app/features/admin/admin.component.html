@@ -1,10 +1,10 @@
 <section class="admin-page">
   <header class="page-header">
     <div>
-      <p class="eyebrow">Administration · {{ organizationName() }}</p>
+      <p class="eyebrow">Administration · {{ kind() === 'restaurant' && viewMode() === 'list' ? 'DineMitra' : organizationName() }}</p>
       <h1>{{ kind() === 'restaurant' ? 'Restaurants' : 'Outlets' }}</h1>
-      <p class="context-line" *ngIf="kind() === 'restaurant' && workspaceId()">
-        Workspace: {{ tenant.workspaces().find(item => item.id === workspaceId())?.name || workspaceId() }}
+      <p class="context-line" *ngIf="kind() === 'restaurant'">
+        All restaurants across DineMitra
       </p>
       <p class="context-line" *ngIf="kind() === 'outlet' && restaurantId()">
         Restaurant: {{ selectedRestaurantName() }}
@@ -41,7 +41,7 @@
         *ngIf="viewMode() === 'new' || viewMode() === 'edit'"
         type="submit"
         class="primary-btn"
-        [disabled]="saving()"
+        [disabled]="saving() || (kind() === 'restaurant' && viewMode() === 'new' && !canSubmitRestaurantCreation())"
         form="admin-record-form">
         {{ saving() ? 'Saving…' : viewMode() === 'new' ? 'Create' : 'Save changes' }}
       </button>
@@ -50,8 +50,10 @@
 
   <p class="notice success" *ngIf="success()" role="status">{{ success() }}</p>
   <p class="notice error" *ngIf="error()" role="alert">{{ error() }}</p>
-  <p class="notice" *ngIf="kind() === 'restaurant' && viewMode() === 'list' && !workspaceId()">
-    Select an authorized workspace in the application context to create a restaurant. The list remains scoped to your organization access.
+  <p class="notice error" role="alert" *ngIf="kind() === 'restaurant' && creationPermissionError()">{{ creationPermissionError() }}</p>
+  <p class="notice" *ngIf="kind() === 'restaurant' && !creationPermissionsReady() && !creationPermissionError()" role="status">Checking restaurant creation permissions...</p>
+  <p class="notice" *ngIf="kind() === 'restaurant' && creationPermissionsReady() && !canCreateRestaurant()">
+    No authorized workspace is available where you can create a restaurant.
   </p>
   <p class="notice" *ngIf="kind() === 'outlet' && viewMode() === 'list' && !restaurantId()">
     Select an authorized parent restaurant in the application context to view and manage its outlets.
@@ -71,7 +73,7 @@
           </thead>
           <tbody>
             <tr *ngFor="let item of restaurants(); trackBy: trackById">
-              <td><strong>{{ item.name }}</strong><small>Workspace {{ item.workspaceId }}</small></td>
+              <td><strong>{{ item.name }}</strong><small>{{ workspaceName(item.workspaceId) }}</small></td>
               <td>{{ item.code }}</td>
               <td>{{ item.legalName || '—' }}</td>
               <td>{{ item.timezone }}</td>
@@ -130,12 +132,19 @@
       <h2>Restaurant details</h2>
       <dl class="record-context">
         <div><dt>Organization</dt><dd>{{ organizationName() }}</dd></div>
-        <div><dt>Workspace</dt><dd>{{ record.workspaceId }}</dd></div>
+        <div><dt>Workspace</dt><dd>{{ workspaceName(record.workspaceId) }}</dd></div>
       </dl>
     </section>
     <form id="admin-record-form" class="panel" (ngSubmit)="saveRestaurant()">
-      <fieldset [disabled]="saving() || isReadOnly()">
+      <fieldset [disabled]="saving() || isReadOnly() || (viewMode() === 'new' && !canCreateRestaurant())">
         <div class="form-grid">
+          <label *ngIf="viewMode() === 'new'"><span>Parent workspace</span>
+            <select name="restaurantWorkspace" required [ngModel]="restaurantDraft().workspaceId" (ngModelChange)="setRestaurantField('workspaceId', $event)">
+              <option value="">Choose a workspace</option>
+              <option *ngFor="let workspace of creatableWorkspaces()" [value]="workspace.id">{{ workspace.name }}</option>
+            </select>
+            <small>The restaurant belongs to this workspace. Your application location stays unchanged.</small>
+          </label>
           <label><span>Restaurant name</span><input name="restaurantName" required minlength="2" maxlength="200" [ngModel]="restaurantDraft().name" (ngModelChange)="setRestaurantField('name', $event)" /></label>
           <label><span>Code</span><input name="restaurantCode" required minlength="2" maxlength="80" [ngModel]="restaurantDraft().code" (ngModelChange)="setRestaurantField('code', $event)" /></label>
           <label><span>Legal name</span><input name="legalName" maxlength="250" [ngModel]="restaurantDraft().legalName" (ngModelChange)="setRestaurantField('legalName', $event)" /></label>

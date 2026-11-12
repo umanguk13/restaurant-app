@@ -98,10 +98,12 @@ export function buildOpenApiSpec(config: AppConfig): any {
       },
       [`${apiRoot}/auth/context-options`]: {
         get: {
-          summary: 'Get authorized tenant context options',
+          summary: 'Get authorized tenant context options, including the server-derived restaurant binding',
           responses: {
-            200: { description: 'Authorized organization and descendant workspace, restaurant, and outlet options' },
+            200: { description: 'Authorized organization and descendant workspace, restaurant, and outlet options; restaurantBoundRestaurantId is the assigned restaurant for restaurant-bound identities, otherwise null' },
             401: { description: 'Unauthorized' },
+            403: { description: 'Selected tenant context is outside the authenticated user assignments' },
+            400: { description: 'An authorized outlet must be selected before accessing outlet-scoped data' },
             503: { description: 'Authorization data unavailable' },
           },
         },

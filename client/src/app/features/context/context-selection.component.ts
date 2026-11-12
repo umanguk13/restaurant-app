@@ -12,7 +12,7 @@ import { TenantContextService } from '../../core/services/tenant-context.service
     <section class="context-selection">
       <p class="eyebrow">Workspace</p>
       <h1>Select an authorized location</h1>
-      <p>Choose a workspace, restaurant, and outlet from the selectors above to load the features available in that context.</p>
+      <p>Choose a workspace, restaurant, and outlet from the selectors above, or open Restaurants from the main menu, to load the features available in that context.</p>
       <p class="context-status" role="status" *ngIf="applicationContext.state() === 'loading'">Loading authorized context…</p>
       <p class="context-status error" role="alert" *ngIf="applicationContext.state() === 'error'">{{ applicationContext.error() }}</p>
       <p class="context-status" *ngIf="contextReady()">Current context: {{ contextLabel() }}</p>

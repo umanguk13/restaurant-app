@@ -112,6 +112,7 @@ function buildPaymentsAuthorizationApp() {
   const authMiddleware = createAuthenticationMiddleware({
     users: { findByIdForAuth: jest.fn(async (id: string) => users.get(id) ?? null) } as any,
     sessions: { findById: jest.fn(async (id: string) => sessions.get(id) ?? null) } as any,
+    authorization: authService,
     tokenService: {
       verifyAccessToken: jest.fn(async (token: string) => {
         const sessionId = tokens.get(token);

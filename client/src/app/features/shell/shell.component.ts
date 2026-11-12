@@ -11,6 +11,9 @@ import { CapabilityService } from '../../core/auth/capability.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCapability, RequiredContextLevel } from '../../core/models/navigation.model';
 
+const PLATFORM_ADMIN_CAPABILITY = { domain: 'restaurants', action: 'READ', scope: 'ORGANIZATION' } as const;
+const PLATFORM_ADMIN_NAV_IDS = new Set(['restaurant', 'users', 'roles', 'settings']);
+
 @Component({
   selector: 'app-shell',
   standalone: true,
@@ -35,28 +38,53 @@ export class ShellComponent {
   readonly context = this.contextService.context;
   readonly routeUrl = signal(this.router.url);
   readonly pageTitle = computed(() => this.pageLabel(this.routeUrl()));
+  readonly isOrganizationWideRestaurantDirectory = computed(() =>
+    this.routeUrl().split(/[?#]/)[0].replace(/\/+$/, '') === '/restaurant',
+  );
   readonly breadcrumbs = computed(() => {
     const context = this.context();
-    const labels = [
-      this.contextService.organization()?.name,
-      this.contextService.workspaces().find((item) => item.id === context.workspaceId)?.name,
-      this.contextService.restaurants().find((item) => item.id === context.restaurantId)?.name,
-      this.contextService.outlets().find((item) => item.id === context.outletId)?.name,
-      this.pageTitle(),
-    ].filter((label): label is string => !!label);
-    return labels;
+    const hierarchy = this.isOrganizationWideRestaurantDirectory()
+      ? ['DineMitra']
+      : this.contextService.isRestaurantBound()
+        ? [
+            this.contextService.restaurantBoundRestaurant()?.name,
+            this.contextService.outlets().find((item) => item.id === context.outletId)?.name,
+          ]
+      : [
+          this.contextService.organization()?.name,
+          this.contextService.workspaces().find((item) => item.id === context.workspaceId)?.name,
+          this.contextService.restaurants().find((item) => item.id === context.restaurantId)?.name,
+          this.contextService.outlets().find((item) => item.id === context.outletId)?.name,
+        ];
+    return [...hierarchy, this.pageTitle()].filter((label): label is string => !!label);
   });
   readonly contextBusy = computed(() =>
     this.contextService.optionsLoading() || this.applicationContext.state() === 'loading',
   );
+  private readonly platformAdminLatch = signal(false);
+  readonly isPlatformAdmin = computed(() => {
+    const organizationId = this.context().organizationId;
+    if (!organizationId) return false;
+    if (!this.capabilities.isScopeLoaded('ORGANIZATION', organizationId)) return this.platformAdminLatch();
+    return this.capabilities.canForScope(PLATFORM_ADMIN_CAPABILITY, organizationId);
+  });
   readonly navigation = computed(() => {
     const context = this.context();
     const contextLevel: RequiredContextLevel = context.outletId ? 'OUTLET' :
       context.restaurantId ? 'RESTAURANT' : context.workspaceId ? 'WORKSPACE' : 'ORGANIZATION';
-    return this.navService.visibleForContext(contextLevel, (required) => {
+    const hasCapability = (required: NavigationCapability): boolean => {
       const scopeId = this.scopeIdFor(required);
       return scopeId !== null && this.capabilities.canForScope(required, scopeId);
-    });
+    };
+    if (this.isPlatformAdmin()) {
+      // Platform administrators navigate without tenant context selectors, so the
+      // whitelisted items are gated by capability only, not by required context level.
+      return this.navService.flatten().filter((item) =>
+        PLATFORM_ADMIN_NAV_IDS.has(item.id) &&
+        !!item.requiredCapability &&
+        [item.requiredCapability, ...(item.additionalRequiredCapabilities ?? [])].every(hasCapability));
+    }
+    return this.navService.visibleForContext(contextLevel, hasCapability);
   });
   readonly navigationEvaluating = computed(() => {
     if (this.navigationState() === 'loading') return true;
@@ -84,6 +112,14 @@ export class ShellComponent {
       this.documentTitle.setTitle(`${this.pageTitle()} | DineMitra`);
     });
     this.documentTitle.setTitle(`${this.pageTitle()} | DineMitra`);
+    effect(() => {
+      const organizationId = this.context().organizationId;
+      if (organizationId && this.capabilities.isScopeLoaded('ORGANIZATION', organizationId)) {
+        this.platformAdminLatch.set(this.capabilities.canForScope(PLATFORM_ADMIN_CAPABILITY, organizationId));
+      } else if (!organizationId) {
+        this.platformAdminLatch.set(false);
+      }
+    });
     effect(() => {
       const state = this.applicationContext.state();
       this.context();
@@ -146,6 +182,12 @@ export class ShellComponent {
 
   contextLabel(): string {
     const c = this.context();
+    if (this.contextService.isRestaurantBound()) {
+      return [
+        this.contextService.restaurantBoundRestaurant()?.name,
+        this.contextService.outlets().find((item) => item.id === c.outletId)?.name,
+      ].filter(Boolean).join(' / ');
+    }
     return [
       this.contextService.organization()?.name,
       this.contextService.workspaces().find((item) => item.id === c.workspaceId)?.name,

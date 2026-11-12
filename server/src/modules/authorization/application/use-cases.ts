@@ -8,27 +8,33 @@ import { AuthorizationScope, AuthorizationScopeRef, buildOrganizationScope, buil
 async function resolveScopeRef(dependencies: AuthorizationRepositories, reference: AuthorizationScopeRef): Promise<AuthorizationScope | null> {
   if (reference.scopeType === 'ORGANIZATION') {
     const organization = await dependencies.organizations.findById(reference.scopeId);
-    return organization ? buildOrganizationScope(organization.id) : null;
+    return organization && organization.status !== 'INACTIVE' ? buildOrganizationScope(organization.id) : null;
   }
 
   if (reference.scopeType === 'WORKSPACE') {
     const workspace = await dependencies.workspaces.findById(reference.scopeId);
-    return workspace ? buildWorkspaceScope(workspace.organizationId, workspace.id) : null;
+    return workspace && workspace.status !== 'INACTIVE'
+      ? buildWorkspaceScope(workspace.organizationId, workspace.id)
+      : null;
   }
 
   if (reference.scopeType === 'RESTAURANT') {
     const restaurant = await dependencies.restaurants.findById(reference.scopeId);
-    if (!restaurant) return null;
+    if (!restaurant || restaurant.status === 'INACTIVE') return null;
     const workspace = await dependencies.workspaces.findById(restaurant.workspaceId);
-    return workspace ? buildRestaurantScope(workspace.organizationId, workspace.id, restaurant.id) : null;
+    return workspace && workspace.status !== 'INACTIVE'
+      ? buildRestaurantScope(workspace.organizationId, workspace.id, restaurant.id)
+      : null;
   }
 
   const outlet = await dependencies.outlets.findById(reference.scopeId);
-  if (!outlet) return null;
+  if (!outlet || outlet.status === 'INACTIVE') return null;
   const restaurant = await dependencies.restaurants.findById(outlet.restaurantId);
-  if (!restaurant) return null;
+  if (!restaurant || restaurant.status === 'INACTIVE') return null;
   const workspace = await dependencies.workspaces.findById(restaurant.workspaceId);
-  return workspace ? buildOutletScope(workspace.organizationId, workspace.id, restaurant.id, outlet.id) : null;
+  return workspace && workspace.status !== 'INACTIVE'
+    ? buildOutletScope(workspace.organizationId, workspace.id, restaurant.id, outlet.id)
+    : null;
 }
 
 export function createAuthorizationService(dependencies: AuthorizationRepositories) {
@@ -179,25 +185,22 @@ export function createAuthorizationService(dependencies: AuthorizationRepositori
 
     const assignments = await dependencies.assignments.listByUser(identity.userId);
     const scopes = new Map<string, AuthorizationScopeRef>();
+    const permissionCache = new Map<string, Awaited<ReturnType<typeof dependencies.rolePermissions.listByRole>>>();
+    const scopeCache = new Map<string, AuthorizationScope | null>();
     for (const assignment of assignments) {
       if (assignment.role.status !== 'ACTIVE') continue;
       const scopeRef = { scopeType: assignment.assignment.scopeType, scopeId: assignment.assignment.scopeId };
-      const scope = await resolveScopeRef(dependencies, scopeRef);
+      const key = `${scopeRef.scopeType}:${scopeRef.scopeId}`;
+      if (!scopeCache.has(key)) scopeCache.set(key, await resolveScopeRef(dependencies, scopeRef));
+      const scope = scopeCache.get(key);
       if (!scope || scope.organizationId !== identity.organizationId) continue;
 
-      const permissions = await dependencies.rolePermissions.listByRole(assignment.role.id);
-      for (const { permission } of permissions) {
-        if (permission.status !== 'ACTIVE') continue;
-        const result = await can(identity, {
-          domain: permission.domain,
-          action: permission.action,
-          scope: permission.scope,
-        }, scopeRef);
-        if (result.allowed) {
-          scopes.set(`${scopeRef.scopeType}:${scopeRef.scopeId}`, scopeRef);
-          break;
-        }
+      let permissions = permissionCache.get(assignment.role.id);
+      if (!permissions) {
+        permissions = await dependencies.rolePermissions.listByRole(assignment.role.id);
+        permissionCache.set(assignment.role.id, permissions);
       }
+      if (permissions.some(({ permission }) => permission.status === 'ACTIVE')) scopes.set(key, scopeRef);
     }
     return [...scopes.values()];
   };
@@ -211,5 +214,30 @@ export function createAuthorizationService(dependencies: AuthorizationRepositori
     }
     return false;
   };
-  return { can, capabilities, assignedScopes, hasEffectiveAssignmentInScope };
+  const restaurantBoundScope = async (identity: AuthenticatedIdentity): Promise<{
+    restaurantId: string;
+    workspaceId: string;
+    outletIds: string[];
+    restaurantWide: boolean;
+  } | null> => {
+    const scopes = await assignedScopes(identity);
+    if (scopes.length === 0 || scopes.some((scope) =>
+      scope.scopeType === 'ORGANIZATION' || scope.scopeType === 'WORKSPACE')) {
+      return null;
+    }
+
+    const resolvedScopes = await Promise.all(scopes.map((scope) => resolveScopeRef(dependencies, scope)));
+    if (resolvedScopes.some((scope) => !scope?.restaurantId || !scope.workspaceId)) return null;
+    const restaurantIds = new Set(resolvedScopes.map((scope) => scope!.restaurantId!));
+    const workspaceIds = new Set(resolvedScopes.map((scope) => scope!.workspaceId!));
+    if (restaurantIds.size !== 1 || workspaceIds.size !== 1) return null;
+
+    return {
+      restaurantId: [...restaurantIds][0],
+      workspaceId: [...workspaceIds][0],
+      outletIds: scopes.filter((scope) => scope.scopeType === 'OUTLET').map((scope) => scope.scopeId),
+      restaurantWide: scopes.some((scope) => scope.scopeType === 'RESTAURANT'),
+    };
+  };
+  return { can, capabilities, assignedScopes, hasEffectiveAssignmentInScope, restaurantBoundScope };
 }

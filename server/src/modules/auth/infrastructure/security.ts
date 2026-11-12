@@ -3,7 +3,14 @@ import { DatabaseManager } from '../../../infrastructure/database/sequelize';
 import { createAuthenticationMiddleware } from '../../../middleware/authentication.middleware';
 import { createTokenService, parseDurationToSeconds } from './token-service';
 import { SequelizeAuthUserRepository, SequelizeSessionRepository } from './repositories';
-import { SequelizeOutletRepository, SequelizeRestaurantRepository, SequelizeWorkspaceRepository } from '../../tenancy/infrastructure/repositories';
+import { SequelizeRolePermissionRepository, SequelizeUserRoleAssignmentRepository } from '../../access/infrastructure/repositories';
+import { createAuthorizationService } from '../../authorization/application/use-cases';
+import {
+  SequelizeOrganizationRepository,
+  SequelizeOutletRepository,
+  SequelizeRestaurantRepository,
+  SequelizeWorkspaceRepository,
+} from '../../tenancy/infrastructure/repositories';
 
 export function buildAuthSecurity(config: AppConfig, _databaseManager: DatabaseManager) {
   const tokenService = createTokenService({
@@ -14,13 +21,29 @@ export function buildAuthSecurity(config: AppConfig, _databaseManager: DatabaseM
   });
   const users = new SequelizeAuthUserRepository();
   const sessions = new SequelizeSessionRepository();
+  const assignments = new SequelizeUserRoleAssignmentRepository();
+  const rolePermissions = new SequelizeRolePermissionRepository();
+  const organizations = new SequelizeOrganizationRepository();
+  const workspaces = new SequelizeWorkspaceRepository();
+  const restaurants = new SequelizeRestaurantRepository();
+  const outlets = new SequelizeOutletRepository();
+  const authorization = createAuthorizationService({
+    users,
+    assignments,
+    rolePermissions,
+    organizations,
+    workspaces,
+    restaurants,
+    outlets,
+  });
   const authMiddleware = createAuthenticationMiddleware({
     users,
     sessions,
     tokenService,
-    workspaces: new SequelizeWorkspaceRepository(),
-    restaurants: new SequelizeRestaurantRepository(),
-    outlets: new SequelizeOutletRepository(),
+    authorization,
+    workspaces,
+    restaurants,
+    outlets,
   });
 
   return {

@@ -34,6 +34,98 @@ function createService(overrides: Partial<any> = {}) {
 }
 
 describe('authorization use cases', () => {
+  const identity = {
+    userId: 'user-1',
+    organizationId: 'org-1',
+    sessionId: 'session-1',
+    status: 'ACTIVE' as const,
+    issuedAt: new Date(),
+    expiresAt: new Date(Date.now() + 60_000),
+  };
+
+  it('derives a restaurant binding from effective restaurant and outlet assignments only', async () => {
+    const restaurantService = createService({
+      assignments: {
+        listByUser: jest.fn().mockResolvedValue([{
+          assignment: { id: 'restaurant-assignment', scopeType: 'RESTAURANT', scopeId: 'restaurant-1' },
+          role: { id: 'restaurant-role', status: 'ACTIVE' },
+        }]),
+      },
+      rolePermissions: {
+        listByRole: jest.fn().mockResolvedValue([
+          { permission: createPermission({ scope: 'RESTAURANT' }) },
+        ]),
+      },
+    });
+    const outletService = createService({
+      assignments: {
+        listByUser: jest.fn().mockResolvedValue([{
+          assignment: { id: 'outlet-assignment', scopeType: 'OUTLET', scopeId: 'outlet-1' },
+          role: { id: 'outlet-role', status: 'ACTIVE' },
+        }]),
+      },
+      rolePermissions: {
+        listByRole: jest.fn().mockResolvedValue([
+          { permission: createPermission({ scope: 'OUTLET' }) },
+        ]),
+      },
+    });
+
+    await expect(restaurantService.restaurantBoundScope(identity)).resolves.toEqual({
+      restaurantId: 'restaurant-1',
+      workspaceId: 'workspace-1',
+      outletIds: [],
+      restaurantWide: true,
+    });
+    await expect(outletService.restaurantBoundScope(identity)).resolves.toEqual({
+      restaurantId: 'restaurant-1',
+      workspaceId: 'workspace-1',
+      outletIds: ['outlet-1'],
+      restaurantWide: false,
+    });
+  });
+
+  it('does not classify broader or multi-restaurant assignments as restaurant-bound', async () => {
+    const workspaceService = createService({
+      assignments: {
+        listByUser: jest.fn().mockResolvedValue([{
+          assignment: { id: 'workspace-assignment', scopeType: 'WORKSPACE', scopeId: 'workspace-1' },
+          role: { id: 'workspace-role', status: 'ACTIVE' },
+        }]),
+      },
+      rolePermissions: {
+        listByRole: jest.fn().mockResolvedValue([
+          { permission: createPermission({ scope: 'WORKSPACE' }) },
+        ]),
+      },
+    });
+    const multiRestaurantService = createService({
+      assignments: {
+        listByUser: jest.fn().mockResolvedValue([
+          { assignment: { id: 'restaurant-a', scopeType: 'RESTAURANT', scopeId: 'restaurant-1' }, role: { id: 'role-a', status: 'ACTIVE' } },
+          { assignment: { id: 'restaurant-b', scopeType: 'RESTAURANT', scopeId: 'restaurant-2' }, role: { id: 'role-b', status: 'ACTIVE' } },
+        ]),
+      },
+      rolePermissions: {
+        listByRole: jest.fn().mockResolvedValue([
+          { permission: createPermission({ scope: 'RESTAURANT' }) },
+        ]),
+      },
+      workspaces: {
+        findById: jest.fn().mockImplementation(async (id: string) =>
+          id === 'workspace-1' || id === 'workspace-2' ? { id, organizationId: 'org-1' } : null),
+      },
+      restaurants: {
+        findById: jest.fn().mockImplementation(async (id: string) =>
+          id === 'restaurant-1' ? { id, workspaceId: 'workspace-1' } :
+            id === 'restaurant-2' ? { id, workspaceId: 'workspace-2' } : null),
+      },
+    });
+
+    await expect(workspaceService.restaurantBoundScope(identity)).resolves.toBeNull();
+    await expect(multiRestaurantService.restaurantBoundScope(identity)).resolves.toBeNull();
+  });
+
   it('allows organization-scoped access to child restaurant resources', async () => {
     const service = createService({
       assignments: {

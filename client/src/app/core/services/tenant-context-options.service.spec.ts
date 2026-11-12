@@ -49,6 +49,23 @@ describe('TenantContextOptionsService', () => {
     expect(tenant.outlets().map((outlet) => outlet.id)).toEqual(['outlet-1']);
   });
 
+  it('pins the authenticated context to the server-returned restaurant binding', async () => {
+    const data = options() as Record<string, unknown>;
+    data['restaurantBoundRestaurantId'] = 'restaurant-1';
+    const response = firstValueFrom(service.loadAvailable(true));
+    http.expectOne('https://api.example.test/api/v1/auth/context-options').flush({ data });
+
+    expect(await response).toBeTrue();
+    expect(tenant.isRestaurantBound()).toBeTrue();
+    expect(tenant.context()).toEqual({
+      organizationId: 'organization-1',
+      workspaceId: 'workspace-1',
+      restaurantId: 'restaurant-1',
+      outletId: 'outlet-1',
+    });
+    expect(() => tenant.selectRestaurant(null)).toThrowError(/cannot change restaurant/);
+  });
+
   it('clears selected descendants and reports option load failures', async () => {
     const initial = firstValueFrom(service.loadAvailable());
     http.expectOne('https://api.example.test/api/v1/auth/context-options').flush({ data: options() });
@@ -85,7 +102,13 @@ describe('TenantContextOptionsService', () => {
   it('treats an empty authorized hierarchy as access denied, not a service failure', async () => {
     const response = firstValueFrom(service.loadAvailable());
     http.expectOne('https://api.example.test/api/v1/auth/context-options').flush({
-      data: { organizations: [], workspaces: [], restaurants: [], outlets: [] },
+      data: {
+        restaurantBoundRestaurantId: null,
+        organizations: [],
+        workspaces: [],
+        restaurants: [],
+        outlets: [],
+      },
     });
 
     expect(await response).toBeFalse();
@@ -97,6 +120,7 @@ describe('TenantContextOptionsService', () => {
 function options(): unknown {
   const createdAt = '2026-01-01T00:00:00.000Z';
   return {
+    restaurantBoundRestaurantId: null,
     organizations: [{
       id: 'organization-1', name: 'Org', code: 'ORG', status: 'ACTIVE', createdAt, updatedAt: createdAt,
     }],

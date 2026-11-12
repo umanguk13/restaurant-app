@@ -7,7 +7,7 @@ import { API_LOGGING_ENABLED } from '../api/api-runtime.tokens';
 import { AuthService } from '../services/auth.service';
 import { TenantContextService } from '../services/tenant-context.service';
 import { API_BASE_URL } from '../tokens/api-base-url.token';
-import { BYPASS_AUTH, NO_REFRESH_ON_401, RETRIED_AFTER_REFRESH } from './http-context.tokens';
+import { BYPASS_AUTH, NO_REFRESH_ON_401, ORGANIZATION_SCOPE_REQUEST, RETRIED_AFTER_REFRESH } from './http-context.tokens';
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
@@ -105,10 +105,13 @@ function prepareRequest(
   if (!bypassAuth && accessToken) {
     headers = headers.set('Authorization', `Bearer ${accessToken}`);
     const context = tenant.context();
+    const organizationScopeOnly = request.context.get(ORGANIZATION_SCOPE_REQUEST);
     if (context.organizationId) headers = headers.set('X-Organization-Id', context.organizationId);
-    if (context.workspaceId) headers = headers.set('X-Workspace-Id', context.workspaceId);
-    if (context.restaurantId) headers = headers.set('X-Restaurant-Id', context.restaurantId);
-    if (context.outletId) headers = headers.set('X-Outlet-Id', context.outletId);
+    if (!organizationScopeOnly) {
+      if (context.workspaceId) headers = headers.set('X-Workspace-Id', context.workspaceId);
+      if (context.restaurantId) headers = headers.set('X-Restaurant-Id', context.restaurantId);
+      if (context.outletId) headers = headers.set('X-Outlet-Id', context.outletId);
+    }
   }
 
   return request.clone({ headers });

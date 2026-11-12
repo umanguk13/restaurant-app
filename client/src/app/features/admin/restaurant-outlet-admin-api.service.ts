@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiClientService } from '../../core/api/api-client.service';
 import { ApiResponse, PagedResponse } from '../../core/api/api.types';
+import { ORGANIZATION_SCOPE_REQUEST } from '../../core/interceptors/http-context.tokens';
 import { TenantContextService } from '../../core/services/tenant-context.service';
 
 export type AdministrationStatus = 'ACTIVE' | 'INACTIVE';
@@ -92,10 +94,13 @@ export class RestaurantOutletAdminApiService {
   listRestaurants(query: Omit<AdministrationListQuery, 'restaurantId'>): Observable<PagedResponse<RestaurantRecord>> {
     const context = this.requireOrganizationContext();
     if (query.organizationId !== context.organizationId ||
-        (context.workspaceId && query.workspaceId !== context.workspaceId)) {
-      throw new Error('Restaurant listing must use the authenticated organization and selected workspace.');
+        (query.workspaceId !== undefined && context.workspaceId && query.workspaceId !== context.workspaceId)) {
+      throw new Error('Restaurant listing must use the authenticated organization and an authorized workspace.');
     }
-    return this.api.getPage<RestaurantRecord>('restaurants', query);
+    const requestContext = query.workspaceId === undefined
+      ? new HttpContext().set(ORGANIZATION_SCOPE_REQUEST, true)
+      : undefined;
+    return this.api.getPage<RestaurantRecord>('restaurants', query, requestContext);
   }
 
   getRestaurant(id: string): Observable<ApiResponse<RestaurantRecord>> {
@@ -105,10 +110,12 @@ export class RestaurantOutletAdminApiService {
 
   createRestaurant(input: RestaurantCreateInput): Observable<ApiResponse<RestaurantRecord>> {
     const context = this.requireOrganizationContext();
-    if (!context.workspaceId || input.workspaceId !== context.workspaceId) {
-      throw new Error('Select the authorized parent workspace before creating a restaurant.');
+    if (!this.tenant.workspaces().some((workspace) =>
+      workspace.id === input.workspaceId && workspace.organizationId === context.organizationId && workspace.status === 'ACTIVE')) {
+      throw new Error('Choose an authorized parent workspace before creating a restaurant.');
     }
-    return this.api.post<RestaurantRecord>('restaurants', input);
+    return this.api.post<RestaurantRecord>('restaurants', input, undefined,
+      new HttpContext().set(ORGANIZATION_SCOPE_REQUEST, true));
   }
 
   updateRestaurant(id: string, input: RestaurantInput): Observable<ApiResponse<RestaurantRecord>> {
@@ -135,7 +142,7 @@ export class RestaurantOutletAdminApiService {
       sortBy: 'name',
       sortOrder: 'asc',
       restaurantId,
-    });
+    }, new HttpContext().set(ORGANIZATION_SCOPE_REQUEST, true));
   }
 
   getOutlet(id: string): Observable<ApiResponse<OutletRecord>> {

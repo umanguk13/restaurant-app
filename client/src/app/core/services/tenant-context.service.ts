@@ -15,6 +15,7 @@ export interface TenantContextOptions {
   workspaces: Workspace[];
   restaurants: Restaurant[];
   outlets: Outlet[];
+  restaurantBoundRestaurantId?: string | null;
 }
 
 const CONTEXT_STORAGE_KEY = 'restaurant-os-authorized-context-v1';
@@ -35,6 +36,7 @@ export class TenantContextService {
   private readonly workspacesSignal = signal<Workspace[]>([]);
   private readonly restaurantsSignal = signal<Restaurant[]>([]);
   private readonly outletsSignal = signal<Outlet[]>([]);
+  private readonly restaurantBoundRestaurantIdSignal = signal<string | null>(null);
   private readonly optionsLoadingSignal = signal(false);
   private readonly optionsErrorSignal = signal<string | null>(null);
   private readonly restorationNoticeSignal = signal<string | null>(null);
@@ -50,6 +52,8 @@ export class TenantContextService {
   readonly organization = computed(() =>
     this.organizationsSignal().find((item) => item.id === this.organizationId()) ?? null
   );
+  readonly authorizedRestaurants = this.restaurantsSignal.asReadonly();
+  readonly authorizedOutlets = this.outletsSignal.asReadonly();
   readonly workspaces = computed(() =>
     this.workspacesSignal().filter((item) => item.organizationId === this.organizationId())
   );
@@ -59,6 +63,11 @@ export class TenantContextService {
   readonly outlets = computed(() =>
     this.outletsSignal().filter((item) => item.restaurantId === this.restaurantId())
   );
+  readonly restaurantBoundRestaurantId = this.restaurantBoundRestaurantIdSignal.asReadonly();
+  readonly restaurantBoundRestaurant = computed(() =>
+    this.restaurantsSignal().find((item) => item.id === this.restaurantBoundRestaurantId()) ?? null,
+  );
+  readonly isRestaurantBound = computed(() => this.restaurantBoundRestaurantIdSignal() !== null);
   readonly optionsLoading = this.optionsLoadingSignal.asReadonly();
   readonly optionsError = this.optionsErrorSignal.asReadonly();
   readonly restorationNotice = this.restorationNoticeSignal.asReadonly();
@@ -74,6 +83,7 @@ export class TenantContextService {
     this.workspacesSignal.set([]);
     this.restaurantsSignal.set([]);
     this.outletsSignal.set([]);
+    this.restaurantBoundRestaurantIdSignal.set(null);
     this.optionsErrorSignal.set(null);
     this.restorationNoticeSignal.set(null);
     this.storageWarningSignal.set(null);
@@ -95,12 +105,14 @@ export class TenantContextService {
     }
     const workspaceIds = new Set(options.workspaces.map((workspace) => workspace.id));
     const restaurantIds = new Set(options.restaurants.map((restaurant) => restaurant.id));
+    const restaurantBoundId = options.restaurantBoundRestaurantId ?? null;
     if (options.workspaces.some((workspace) =>
       workspace.organizationId !== organizationId || workspace.status !== 'ACTIVE') ||
       options.restaurants.some((restaurant) =>
         !workspaceIds.has(restaurant.workspaceId) || restaurant.status !== 'ACTIVE') ||
       options.outlets.some((outlet) =>
-        !restaurantIds.has(outlet.restaurantId) || outlet.status !== 'ACTIVE')) {
+        !restaurantIds.has(outlet.restaurantId) || outlet.status !== 'ACTIVE') ||
+      (restaurantBoundId !== null && !restaurantIds.has(restaurantBoundId))) {
       throw new Error('Backend context options contain an inactive or inconsistent tenant hierarchy.');
     }
 
@@ -108,12 +120,17 @@ export class TenantContextService {
     this.workspacesSignal.set(options.workspaces);
     this.restaurantsSignal.set(options.restaurants);
     this.outletsSignal.set(options.outlets);
+    this.restaurantBoundRestaurantIdSignal.set(restaurantBoundId);
 
     const savedContext = this.pendingRestoration;
     const context = savedContext ?? this.contextSignal();
-    const workspaceId = context.workspaceId && workspaceIds.has(context.workspaceId) ? context.workspaceId : null;
-    const restaurantId = workspaceId && context.restaurantId && options.restaurants.some((item) =>
-      item.id === context.restaurantId && item.workspaceId === workspaceId) ? context.restaurantId : null;
+    const boundRestaurant = restaurantBoundId
+      ? options.restaurants.find((item) => item.id === restaurantBoundId) ?? null
+      : null;
+    const workspaceId = boundRestaurant?.workspaceId ??
+      (context.workspaceId && workspaceIds.has(context.workspaceId) ? context.workspaceId : null);
+    const restaurantId = boundRestaurant?.id ?? (workspaceId && context.restaurantId && options.restaurants.some((item) =>
+      item.id === context.restaurantId && item.workspaceId === workspaceId) ? context.restaurantId : null);
     const outletId = restaurantId && context.outletId && options.outlets.some((item) =>
       item.id === context.outletId && item.restaurantId === restaurantId) ? context.outletId : null;
     const validatedContext = { organizationId, workspaceId, restaurantId, outletId };
@@ -174,6 +191,10 @@ export class TenantContextService {
   }
 
   selectWorkspace(workspaceId: string | null): void {
+    const boundRestaurant = this.restaurantBoundRestaurant();
+    if (boundRestaurant && workspaceId !== boundRestaurant.workspaceId) {
+      throw new Error('A restaurant-bound user cannot change workspace context.');
+    }
     if (workspaceId && !this.workspacesSignal().some((workspace) => workspace.id === workspaceId)) {
       throw new Error('Workspace selection must come from the backend-provided workspace list.');
     }
@@ -181,6 +202,9 @@ export class TenantContextService {
   }
 
   selectRestaurant(restaurantId: string | null): void {
+    if (this.isRestaurantBound() && restaurantId !== this.restaurantBoundRestaurantId()) {
+      throw new Error('A restaurant-bound user cannot change restaurant context.');
+    }
     if (restaurantId && !this.restaurantsSignal().some((restaurant) => restaurant.id === restaurantId)) {
       throw new Error('Restaurant selection must come from the backend-provided restaurant list.');
     }
@@ -206,6 +230,7 @@ export class TenantContextService {
     this.workspacesSignal.set([]);
     this.restaurantsSignal.set([]);
     this.outletsSignal.set([]);
+    this.restaurantBoundRestaurantIdSignal.set(null);
     this.setContext({
       organizationId: this.contextSignal().organizationId,
       workspaceId: null,
@@ -220,6 +245,7 @@ export class TenantContextService {
     this.workspacesSignal.set([]);
     this.restaurantsSignal.set([]);
     this.outletsSignal.set([]);
+    this.restaurantBoundRestaurantIdSignal.set(null);
     this.optionsLoadingSignal.set(false);
     this.optionsErrorSignal.set(null);
     this.restorationNoticeSignal.set(null);

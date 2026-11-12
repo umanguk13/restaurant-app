@@ -71,6 +71,7 @@ export function createAuthRouter(dependencies: AuthRouteDependencies): Router {
         expiresAt: new Date(),
       };
       const assignedScopes = await authorization.assignedScopes(identity);
+      const restaurantBoundScope = await authorization.restaurantBoundScope(identity);
       const organizations = new Map<string, NonNullable<Awaited<ReturnType<SequelizeOrganizationRepository['findById']>>>>();
       const workspaces = new Map<string, NonNullable<Awaited<ReturnType<SequelizeWorkspaceRepository['findById']>>>>();
       const restaurants = new Map<string, NonNullable<Awaited<ReturnType<SequelizeRestaurantRepository['findById']>>>>();
@@ -155,6 +156,10 @@ export function createAuthRouter(dependencies: AuthRouteDependencies): Router {
           workspaces: [...workspaces.values()],
           restaurants: [...restaurants.values()],
           outlets: [...outlets.values()],
+          restaurantBoundRestaurantId: restaurantBoundScope &&
+            restaurants.has(restaurantBoundScope.restaurantId)
+            ? restaurantBoundScope.restaurantId
+            : null,
         },
       });
     } catch (error) {

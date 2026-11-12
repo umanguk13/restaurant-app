@@ -87,7 +87,9 @@ function validateOptions(value: unknown, organizationId: string): TenantContextO
       !Array.isArray(value['organizations']) ||
       !Array.isArray(value['workspaces']) ||
       !Array.isArray(value['restaurants']) ||
-      !Array.isArray(value['outlets'])) {
+      !Array.isArray(value['outlets']) ||
+      !(value['restaurantBoundRestaurantId'] === null ||
+        typeof value['restaurantBoundRestaurantId'] === 'string')) {
     throw new Error('The context service returned an invalid option response.');
   }
   const organizations = value['organizations'];
@@ -111,6 +113,7 @@ function validateOptions(value: unknown, organizationId: string): TenantContextO
     workspaces,
     restaurants: restaurants.map(toRestaurant),
     outlets,
+    restaurantBoundRestaurantId: value['restaurantBoundRestaurantId'],
   };
 }
 

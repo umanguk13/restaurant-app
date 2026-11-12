@@ -1,0 +1,53 @@
+<div class="matrix-wrapper" role="region" aria-label="Feature permissions" tabindex="0">
+  <table>
+    <caption class="sr-only">Feature permissions by scope. All access includes every available action in that row only.</caption>
+    <thead>
+      <tr>
+        <th scope="col">Permission</th>
+        <th scope="col">Scope</th>
+        <th scope="col" *ngFor="let column of columns">{{ column.label }}</th>
+        <th scope="col" *ngIf="hasOtherActions()">Other actions</th>
+        <th scope="col">All access</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let row of rows()">
+        <th scope="row"><strong>{{ row.label }}</strong><small>{{ row.domain }}</small></th>
+        <td class="scope-cell">{{ label(row.scope) }}</td>
+        <td *ngFor="let column of columns; let index = index">
+          <ng-container *ngIf="row.cells[index] as entry; else unavailable">
+            <button type="button" class="permission-switch" role="switch"
+              [class.is-on]="entry.checked" [attr.aria-checked]="entry.checked"
+              [attr.aria-label]="row.label + ' - ' + label(row.scope) + ' - ' + column.label"
+              [disabled]="readOnly() || entry.disabled"
+              [title]="readOnly() ? 'Read-only permissions' : entry.disabled ? 'You do not have permission to change this action' : column.label"
+              (click)="toggle([entry], !entry.checked)"><span></span></button>
+          </ng-container>
+        </td>
+        <td *ngIf="hasOtherActions()">
+          <div class="other-actions">
+            <label *ngFor="let entry of row.other">
+              <button type="button" class="permission-switch" role="switch"
+                [class.is-on]="entry.checked" [attr.aria-checked]="entry.checked"
+                [attr.aria-label]="row.label + ' - ' + label(row.scope) + ' - ' + label(entry.action)"
+                [disabled]="readOnly() || entry.disabled"
+                [title]="readOnly() ? 'Read-only permissions' : entry.disabled ? 'You do not have permission to change this action' : label(entry.action)"
+                (click)="toggle([entry], !entry.checked)"><span></span></button>
+              {{ label(entry.action) }}
+            </label>
+            <span *ngIf="!row.other.length" aria-label="Not available">-</span>
+          </div>
+        </td>
+        <td>
+          <button type="button" class="permission-switch" role="switch"
+            [class.is-on]="row.allChecked" [attr.aria-checked]="row.allChecked"
+            [attr.aria-label]="row.label + ' - ' + label(row.scope) + ' - All access'"
+            [disabled]="readOnly() || row.allDisabled"
+            title="All available actions for this feature and scope only"
+            (click)="toggle(row.entries, !row.allChecked)"><span></span></button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<ng-template #unavailable><span aria-label="Not available">-</span></ng-template>

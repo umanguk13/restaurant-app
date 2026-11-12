@@ -60,6 +60,21 @@ describe('CapabilityService', () => {
     expect(service.hasAllCapabilities([])).toBeFalse();
   });
 
+  it('evaluates delegable permission scopes at the explicit organization resource, not a selected descendant', () => {
+    const permission = { domain: 'orders', action: 'READ', scope: 'RESTAURANT' as const };
+    expect(service.canAtScope(permission, 'ORGANIZATION', 'organization-1')).toBeFalse();
+    service.loadForScope('ORGANIZATION', 'organization-1').subscribe();
+    http.expectOne((request) => request.url === `${apiBaseUrl}/auth/capabilities`).flush({
+      data: { scopeType: 'ORGANIZATION', scopeId: 'organization-1', capabilities: [permission] },
+    });
+    expect(service.canAtScope(permission, 'ORGANIZATION', 'organization-1')).toBeTrue();
+    expect(service.canAtScope(permission, 'ORGANIZATION', 'another-organization')).toBeFalse();
+    expect(service.canAtScope({ ...permission, action: 'CREATE' }, 'ORGANIZATION', 'organization-1')).toBeFalse();
+    expect(service.canForScope(permission, 'restaurant-1')).toBeFalse();
+    service.clear();
+    expect(service.canAtScope(permission, 'ORGANIZATION', 'organization-1')).toBeFalse();
+  });
+
   it('keeps restaurant and outlet capability responses isolated while an outlet is selected', async () => {
     tenant.setWorkspaces([{
       id: 'workspace-1',

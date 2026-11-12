@@ -61,6 +61,8 @@ To create the first login on a fresh database, set all six `INITIAL_ADMIN_*` val
 
 The initial seed creates an organization, one user, its administrator role/grants, and one default workspace, restaurant, and outlet (`Main Workspace`, the organization name as the restaurant name, and `Main Outlet`; Asia/Kolkata, INR, en-IN) so the portal has a selectable location after login. Update the placeholder outlet address in the Admin area. No demo operational records are created. Existing databases are never dropped or reset by startup. If users already exist, the seed is skipped rather than adding an extra administrator.
 
+Initial administrators and platform super administrators with organization-level restaurant read access can open **Restaurants** without selecting a workspace, restaurant, or outlet. The directory lists all restaurants authorized within the authenticated organization, across its workspaces; it does not grant cross-organization access. Administrators with restaurant creation access across the organization can open **Create restaurant** and choose an authorized parent workspace in the form without changing the application location. Workspace-scoped creators remain limited to their selected authorized workspace. The backend checks creation authority on the chosen workspace; operational modules retain their location requirements.
+
 ### Explicit disposable local demo reset
 
 Only after explicitly approving deletion of your own disposable local data, run:

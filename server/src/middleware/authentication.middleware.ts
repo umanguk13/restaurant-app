@@ -2,11 +2,24 @@ import { NextFunction, Request, Response, RequestHandler } from 'express';
 import { AppError } from '../shared/errors/app-error';
 import { AuthUserRepository, SessionRepository, TokenService } from '../modules/auth/domain/repositories';
 import { OutletRepository, RestaurantRepository, WorkspaceRepository } from '../modules/tenancy/domain/repositories';
+import { AuthenticatedIdentity } from '../modules/auth/domain/entities';
+import { AuthorizationScopeRef } from '../modules/authorization/domain/scope';
+
+interface AuthenticatedScopeAuthorization {
+  hasEffectiveAssignmentInScope(identity: AuthenticatedIdentity, scope: AuthorizationScopeRef): Promise<boolean>;
+  restaurantBoundScope(identity: AuthenticatedIdentity): Promise<{
+    restaurantId: string;
+    workspaceId: string;
+    outletIds: string[];
+    restaurantWide: boolean;
+  } | null>;
+}
 
 export function createAuthenticationMiddleware(dependencies: {
   users: AuthUserRepository;
   sessions: SessionRepository;
   tokenService: TokenService;
+  authorization: AuthenticatedScopeAuthorization;
   workspaces?: WorkspaceRepository;
   restaurants?: RestaurantRepository;
   outlets?: OutletRepository;
@@ -52,6 +65,7 @@ export function createAuthenticationMiddleware(dependencies: {
       const requestedOutletId = req.context?.outletId;
       let workspaceId: string | null = null;
       let restaurantId: string | null = null;
+      let outletId: string | null = requestedOutletId ?? null;
 
       if (requestedWorkspaceId) {
         if (!dependencies.workspaces) {
@@ -96,6 +110,8 @@ export function createAuthenticationMiddleware(dependencies: {
             (restaurantId && restaurantId !== restaurant.id)) {
           throw new AppError('FORBIDDEN', 'The requested outlet is outside the authenticated organization.', 403);
         }
+        workspaceId = workspace.id;
+        restaurantId = restaurant.id;
       }
 
       const user = await dependencies.users.findByIdForAuth(payload.userId);
@@ -103,11 +119,73 @@ export function createAuthenticationMiddleware(dependencies: {
         throw new AppError('ACCOUNT_INACTIVE', 'Account is inactive.', 403);
       }
 
+      const identity: AuthenticatedIdentity = {
+        userId: payload.userId,
+        organizationId: payload.organizationId,
+        sessionId: payload.sessionId,
+        status: 'ACTIVE',
+        issuedAt: payload.issuedAt,
+        expiresAt: payload.expiresAt,
+      };
+      const restaurantBoundScope = await dependencies.authorization.restaurantBoundScope(identity);
+      const selectedScope: AuthorizationScopeRef | null = requestedOutletId
+        ? { scopeType: 'OUTLET', scopeId: requestedOutletId }
+        : requestedRestaurantId
+          ? { scopeType: 'RESTAURANT', scopeId: requestedRestaurantId }
+          : requestedWorkspaceId
+            ? { scopeType: 'WORKSPACE', scopeId: requestedWorkspaceId }
+            : null;
+      const requestPath = req.originalUrl.split(/[?#]/, 1)[0];
+      const allowsUnselectedOutletContext = !!restaurantBoundScope &&
+        !restaurantBoundScope.restaurantWide &&
+        !requestedOutletId &&
+        /(?:^|\/)auth\/(?:me|context-options|logout|password)$/.test(requestPath);
+      const allowsBoundRestaurantSelection = !!restaurantBoundScope &&
+        !restaurantBoundScope.restaurantWide &&
+        !requestedOutletId &&
+        selectedScope?.scopeType === 'RESTAURANT' &&
+        selectedScope.scopeId === restaurantBoundScope.restaurantId;
+      const allowsRestaurantCapabilityBootstrap = !!restaurantBoundScope &&
+        !restaurantBoundScope.restaurantWide &&
+        !requestedOutletId &&
+        /(?:^|\/)auth\/capabilities$/.test(requestPath);
+      if (selectedScope && !allowsUnselectedOutletContext && !allowsBoundRestaurantSelection &&
+          !allowsRestaurantCapabilityBootstrap &&
+          !await dependencies.authorization.hasEffectiveAssignmentInScope(identity, selectedScope)) {
+        throw new AppError('FORBIDDEN', "The requested location is outside the user's authorized assignments.", 403);
+      }
+
+      if (restaurantBoundScope) {
+        if ((workspaceId && workspaceId !== restaurantBoundScope.workspaceId) ||
+            (restaurantId && restaurantId !== restaurantBoundScope.restaurantId)) {
+          throw new AppError('FORBIDDEN', 'The requested location is outside the assigned restaurant.', 403);
+        }
+
+        const permitsUnselectedOutlet = /(?:^|\/)auth\/(?:me|context-options|logout|password|capabilities)$/.test(requestPath);
+        const needsOutletSelection = !restaurantBoundScope.restaurantWide &&
+          restaurantBoundScope.outletIds.length > 1 &&
+          !requestedOutletId &&
+          !permitsUnselectedOutlet;
+        if (needsOutletSelection) {
+          throw new AppError('INVALID_AUTHORIZATION_SCOPE', 'Select an authorized outlet before accessing restaurant data.', 400);
+        }
+
+        workspaceId = restaurantBoundScope.workspaceId;
+        restaurantId = restaurantBoundScope.restaurantId;
+        if (!requestedOutletId && !restaurantBoundScope.restaurantWide &&
+            restaurantBoundScope.outletIds.length === 1) {
+          outletId = restaurantBoundScope.outletIds[0];
+        }
+      }
+
       req.context = {
         ...(req.context ?? { requestId: req.requestId ?? 'unknown', correlationId: req.requestId ?? 'unknown' }),
         organizationId: payload.organizationId,
         authenticatedUserId: payload.userId,
         sessionId: payload.sessionId,
+        ...(workspaceId ? { workspaceId } : {}),
+        ...(restaurantId ? { restaurantId } : {}),
+        ...(outletId ? { outletId } : {}),
       };
 
       next();

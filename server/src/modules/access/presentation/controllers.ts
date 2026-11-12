@@ -169,6 +169,31 @@ export function createAccessControllers(databaseManager: DatabaseManager, config
     }
   }
 
+  async function assertRestaurantAssignmentNotSelfManaged(
+    req: Request,
+    targetUserId: string,
+    scope: Pick<UserRoleAssignmentCreateInput, 'scopeType' | 'scopeId'>,
+  ): Promise<void> {
+    if (req.context?.authenticatedUserId !== targetUserId ||
+        (scope.scopeType !== 'RESTAURANT' && scope.scopeType !== 'OUTLET')) {
+      return;
+    }
+    if (!req.context.organizationId || !req.context.sessionId) {
+      throw new AppError('UNAUTHORIZED', 'Authentication is required.', 401);
+    }
+    const assignedScope = await authorization.restaurantBoundScope({
+      userId: targetUserId,
+      organizationId: req.context.organizationId,
+      sessionId: req.context.sessionId,
+      status: 'ACTIVE',
+      issuedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    if (assignedScope) {
+      throw new AppError('FORBIDDEN', 'Users cannot manage their own restaurant assignment.', 403);
+    }
+  }
+
   async function isOrganizationAdministrator(userId: string, organizationId: string): Promise<boolean> {
     const result = await authorization.can(
       {
@@ -491,6 +516,7 @@ export function createAccessControllers(databaseManager: DatabaseManager, config
     assignUserRole: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
         const scope = resolveScope(req, req.body);
+        await assertRestaurantAssignmentNotSelfManaged(req, req.params['id'], scope);
         const roleAssignments = await rolePermissions.list(req.body.roleId);
         for (const rolePermission of roleAssignments) {
           if (rolePermission.permission.status === 'ACTIVE') {
@@ -533,6 +559,7 @@ export function createAccessControllers(databaseManager: DatabaseManager, config
         if (!scope) {
           throw new AppError('VALIDATION_ERROR', 'Scope is required to remove a role assignment.', 400, { scopeType: ['Scope is required.'] });
         }
+        await assertRestaurantAssignmentNotSelfManaged(req, req.params['id'], scope);
         const assignments = await userRoles.list(req.params['id']);
         const target = assignments.find(({ assignment, role }) =>
           role.id === req.params['roleId'] &&

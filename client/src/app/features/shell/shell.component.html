@@ -5,34 +5,51 @@
         <span></span><span></span><span></span>
       </button>
       <a class="brand" routerLink="/dashboard">
-        <span class="brand-mark">RP</span>
-        <span class="brand-copy"><strong>Restaurant Platform</strong><small>Operations shell</small></span>
+        <span class="brand-mark">DM</span>
+        <span class="brand-copy"><strong>DineMitra</strong><small>Operations shell</small></span>
       </a>
       <div class="header-context">
-        <span class="context-label">Context</span>
         <div class="context-controls">
-          <span class="organization-context">{{ contextService.organization()?.name || 'Organization unavailable' }}</span>
-          <select [value]="context().workspaceId || ''" (change)="changeWorkspace($event)" aria-label="Workspace" [disabled]="contextBusy()">
-            <option value="" [selected]="!context().workspaceId">Select workspace</option>
-            <option *ngFor="let option of contextService.workspaces()" [value]="option.id" [selected]="option.id === context().workspaceId">{{ option.name }}</option>
+          <span class="organization-context" *ngIf="!contextService.isRestaurantBound()">{{ isOrganizationWideRestaurantDirectory() ? 'DineMitra' : contextService.organization()?.name || 'Organization unavailable' }}</span>
+          <span class="restaurant-bound-context" *ngIf="contextService.isRestaurantBound()">
+            Assigned restaurant: {{ contextService.restaurantBoundRestaurant()?.name || 'Restaurant unavailable' }}
+          </span>
+          <ng-container *ngIf="!isPlatformAdmin() && !contextService.isRestaurantBound()">
+            <select [value]="context().workspaceId || ''" (change)="changeWorkspace($event)" aria-label="Workspace" [disabled]="contextBusy()">
+              <option value="" [selected]="!context().workspaceId">Select workspace</option>
+              <option *ngFor="let option of contextService.workspaces()" [value]="option.id" [selected]="option.id === context().workspaceId">{{ option.name }}</option>
+            </select>
+            <select [value]="context().restaurantId || ''" (change)="changeRestaurant($event)" aria-label="Restaurant" [disabled]="contextBusy() || !context().workspaceId">
+              <option value="" [selected]="!context().restaurantId">Select restaurant</option>
+              <option *ngFor="let option of contextService.restaurants()" [value]="option.id" [selected]="option.id === context().restaurantId">{{ option.name }}</option>
+            </select>
+            <select [value]="context().outletId || ''" (change)="changeOutlet($event)" aria-label="Outlet" [disabled]="contextBusy() || !context().restaurantId">
+              <option value="" [selected]="!context().outletId">Select outlet</option>
+              <option *ngFor="let option of contextService.outlets()" [value]="option.id" [selected]="option.id === context().outletId">{{ option.name }}</option>
+            </select>
+            <button type="button" class="context-reset" (click)="resetContext()" [disabled]="contextBusy() || !context().workspaceId">Reset scope</button>
+          </ng-container>
+          <select *ngIf="contextService.isRestaurantBound() && contextService.outlets().length > 1"
+            [value]="context().outletId || ''" (change)="changeOutlet($event)" aria-label="Outlet" [disabled]="contextBusy()">
+            <option value="">Select outlet</option>
+            <option *ngFor="let option of contextService.outlets()" [value]="option.id">{{ option.name }}</option>
           </select>
-          <select [value]="context().restaurantId || ''" (change)="changeRestaurant($event)" aria-label="Restaurant" [disabled]="contextBusy() || !context().workspaceId">
-            <option value="" [selected]="!context().restaurantId">Select restaurant</option>
-            <option *ngFor="let option of contextService.restaurants()" [value]="option.id" [selected]="option.id === context().restaurantId">{{ option.name }}</option>
-          </select>
-          <select [value]="context().outletId || ''" (change)="changeOutlet($event)" aria-label="Outlet" [disabled]="contextBusy() || !context().restaurantId">
-            <option value="" [selected]="!context().outletId">Select outlet</option>
-            <option *ngFor="let option of contextService.outlets()" [value]="option.id" [selected]="option.id === context().outletId">{{ option.name }}</option>
-          </select>
-          <button type="button" class="context-reset" (click)="resetContext()" [disabled]="contextBusy() || !context().workspaceId">Reset scope</button>
+          <span class="outlet-context" *ngIf="contextService.isRestaurantBound() && contextService.outlets().length === 1">
+            Outlet: {{ contextService.outlets()[0].name }}
+          </span>
+          <span class="context-label" *ngIf="contextService.isRestaurantBound() && contextService.outlets().length === 0 && !contextService.optionsLoading()">
+            No active authorized outlets are available.
+          </span>
         </div>
         <small class="context-label" *ngIf="contextService.optionsLoading()">Loading authorized locations…</small>
         <small class="context-label" *ngIf="context().organizationId && !contextService.workspaces().length && !contextService.optionsLoading() && !contextService.optionsError()">No authorized workspaces are available for this organization.</small>
         <small class="context-label" *ngIf="context().workspaceId && !contextService.restaurants().length && !contextService.optionsLoading() && !contextService.optionsError()">No authorized restaurants are available in this workspace.</small>
-        <small class="context-label" *ngIf="context().restaurantId && !context().outletId && contextService.outlets().length">Restaurant-wide context</small>
-        <small class="context-label" *ngIf="context().restaurantId && !contextService.outlets().length && !contextService.optionsLoading() && !contextService.optionsError()">No authorized outlets are available; restaurant-wide context is active.</small>
-        <small class="context-label" *ngIf="context().outletId">Outlet context</small>
-        <small class="context-label" *ngIf="context().restaurantId">{{ contextLabel() }}</small>
+        <ng-container *ngIf="!isOrganizationWideRestaurantDirectory()">
+          <small class="context-label" *ngIf="context().restaurantId && !context().outletId && contextService.outlets().length">Restaurant-wide context</small>
+          <small class="context-label" *ngIf="context().restaurantId && !contextService.outlets().length && !contextService.optionsLoading() && !contextService.optionsError()">No authorized outlets are available; restaurant-wide context is active.</small>
+          <small class="context-label" *ngIf="context().outletId">Outlet context</small>
+          <small class="context-label" *ngIf="context().restaurantId">{{ contextLabel() }}</small>
+        </ng-container>
         <small class="context-label" role="status" *ngIf="contextService.restorationNotice()">{{ contextService.restorationNotice() }}</small>
         <small class="context-label" role="status" *ngIf="contextService.storageWarning()">{{ contextService.storageWarning() }}</small>
         <small class="context-error" *ngIf="contextService.optionsError() as contextError">{{ contextError }}</small>
@@ -43,13 +60,13 @@
         <div class="profile-nav">
           <button type="button" class="profile-trigger" (click)="toggleProfile()" [attr.aria-expanded]="profileOpen">
             <span class="avatar">{{ initials() }}</span>
-            <span class="profile-copy" *ngIf="authService.user() as user"><strong>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</strong><small>{{ user.email }}</small></span>
+            <span class="profile-copy" *ngIf="authService.user() as user"><strong>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</strong></span>
             <span class="chevron">⌄</span>
           </button>
           <div class="profile-dropdown" *ngIf="profileOpen">
             <div class="profile-summary" *ngIf="authService.user() as user">
               <span class="avatar large">{{ initials() }}</span>
-              <div><strong>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</strong><small>{{ user.email }}</small></div>
+                <div><strong>{{ user.displayName || (user.firstName + ' ' + user.lastName) }}</strong></div>
             </div>
             <a routerLink="/profile" (click)="closeMenus()">Profile</a>
             <a routerLink="/settings" (click)="closeMenus()">Preferences</a>

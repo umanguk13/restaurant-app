@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { filter } from 'rxjs';
+import { defer, filter, forkJoin } from 'rxjs';
 import { normalizeApiError } from '../../core/api/api-error';
 import { CapabilityService } from '../../core/auth/capability.service';
 import { TenantContextOptionsService } from '../../core/services/tenant-context-options.service';
@@ -94,6 +94,8 @@ export class AdminComponent {
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  readonly creationPermissionError = signal<string | null>(null);
+  readonly creationPermissionsReady = signal(false);
   readonly success = signal<string | null>(null);
   readonly page = signal(1);
   readonly statusOptions: AdministrationStatus[] = ['ACTIVE', 'INACTIVE'];
@@ -103,8 +105,24 @@ export class AdminComponent {
   readonly selectedRestaurantName = computed(() =>
     this.tenant.restaurants().find((item) => item.id === this.restaurantId())?.name ?? this.restaurantId(),
   );
-  readonly canCreateRestaurant = computed(() => Boolean(this.workspaceId()) &&
-    this.capabilities.can({ domain: 'restaurants', action: 'CREATE', scope: 'WORKSPACE' }));
+
+  workspaceName(workspaceId: string): string {
+    return this.tenant.workspaces().find((workspace) => workspace.id === workspaceId)?.name ?? workspaceId;
+  }
+  readonly creatableWorkspaces = computed(() => {
+    if (!this.creationPermissionsReady()) return [];
+    const context = this.tenant.context();
+    if (!context.organizationId) return [];
+    const required = { domain: 'restaurants', action: 'CREATE', scope: 'WORKSPACE' } as const;
+    const organizationAccess = this.capabilities.canAtScope(required, 'ORGANIZATION', context.organizationId);
+    return this.tenant.workspaces().filter((workspace) =>
+      workspace.organizationId === context.organizationId && workspace.status === 'ACTIVE' &&
+      (organizationAccess || (workspace.id === context.workspaceId &&
+        this.capabilities.canForScope(required, workspace.id))));
+  });
+  readonly canCreateRestaurant = computed(() => this.creatableWorkspaces().length > 0);
+  readonly canSubmitRestaurantCreation = computed(() =>
+    this.creatableWorkspaces().some((workspace) => workspace.id === this.restaurantDraft().workspaceId));
   readonly canCreateOutlet = computed(() => Boolean(this.restaurantId()) &&
     this.capabilities.can({ domain: 'outlets', action: 'CREATE', scope: 'RESTAURANT' }));
   readonly canReadRestaurantOutlets = computed(() =>
@@ -124,10 +142,33 @@ export class AdminComponent {
     this.tenant.contextChanged$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.capabilities.loadForCurrentContext().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+        this.loadRestaurantCreationCapabilities();
         this.loadCurrentView();
       });
     this.capabilities.loadForCurrentContext().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    this.loadRestaurantCreationCapabilities();
     this.syncRoute();
+  }
+
+  private loadRestaurantCreationCapabilities(): void {
+    this.creationPermissionsReady.set(false);
+    this.creationPermissionError.set(null);
+    const { organizationId, workspaceId } = this.tenant.context();
+    if (!organizationId) {
+      this.creationPermissionError.set('An authenticated organization is required to create a restaurant.');
+      return;
+    }
+    const requests = [this.capabilities.loadForScope('ORGANIZATION', organizationId)];
+    if (workspaceId) requests.push(this.capabilities.loadForScope('WORKSPACE', workspaceId));
+    forkJoin(requests).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((loaded) => {
+      const current = this.tenant.context();
+      if (current.organizationId !== organizationId || current.workspaceId !== workspaceId) return;
+      if (!loaded.every(Boolean)) {
+        this.creationPermissionError.set('Restaurant creation permissions could not be verified. Reload the page to try again.');
+        return;
+      }
+      this.creationPermissionsReady.set(true);
+    });
   }
 
   syncRoute(): void {
@@ -165,7 +206,6 @@ export class AdminComponent {
           sortBy: 'name',
           sortOrder: 'asc',
           organizationId: context.organizationId,
-          workspaceId: context.workspaceId ?? undefined,
         };
         this.api.listRestaurants(query).subscribe({
           next: (response) => {
@@ -192,7 +232,8 @@ export class AdminComponent {
           if (generation !== this.requestGeneration) return;
           const item = response.data;
           const context = this.tenant.context();
-          if (!context.organizationId || (context.workspaceId && item.workspaceId !== context.workspaceId)) {
+          if (!context.organizationId ||
+              !this.tenant.workspaces().some((workspace) => workspace.id === item.workspaceId)) {
             this.finishWithError(generation, "You don't have permission to view this restaurant.");
             return;
           }
@@ -283,15 +324,15 @@ export class AdminComponent {
     if (this.saving()) return;
     const draft = this.restaurantDraft();
     const isCreate = this.viewMode() === 'new';
-    if (isCreate && (!this.workspaceId() || draft.workspaceId !== this.workspaceId())) {
-      this.error.set('Select an authorized workspace before creating a restaurant.');
+    if (isCreate && !this.canSubmitRestaurantCreation()) {
+      this.error.set('Choose a workspace where you have permission to create a restaurant.');
       return;
     }
     this.saving.set(true);
     this.error.set(null);
     this.success.set(null);
     const request = isCreate
-      ? this.api.createRestaurant(draft)
+      ? defer(() => this.api.createRestaurant(draft))
       : this.restaurantRecord()
         ? this.api.updateRestaurant(this.restaurantRecord()!.id, this.toRestaurantInput(draft))
         : null;

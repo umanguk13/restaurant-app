@@ -114,7 +114,7 @@ describe('authorization middleware', () => {
   it('returns 401 for invalid authentication', async () => {
     const app = express();
     const authorization = createAuthorizationService(createAuthorizationDeps());
-    const authMiddleware = createAuthenticationMiddleware({ users: createUserRepository(), sessions: createSessionRepository(), tokenService: createTokenService() });
+    const authMiddleware = createAuthenticationMiddleware({ users: createUserRepository(), sessions: createSessionRepository(), tokenService: createTokenService(), authorization });
     app.get('/restaurants', authMiddleware, createAuthorizationMiddleware(authorization, {
       capability: (req: Request) => req.query['workspaceId'] ? { domain: 'restaurants', action: 'READ', scope: 'WORKSPACE' } : { domain: 'restaurants', action: 'READ', scope: 'ORGANIZATION' },
       resolveScope: (req: Request) => typeof req.query['workspaceId'] === 'string' ? { scopeType: 'WORKSPACE', scopeId: req.query['workspaceId'] } : { scopeType: 'ORGANIZATION', scopeId: 'org-1' },
@@ -129,11 +129,17 @@ describe('authorization middleware', () => {
 
   it('rejects forged tenant headers and accepts a consistent authenticated hierarchy', async () => {
     const app = express();
+    const tenantRepositories = createTenantContextRepositories();
+    const authorization = createAuthorizationService({
+      ...createAuthorizationDeps(),
+      ...tenantRepositories,
+    } as any);
     const authMiddleware = createAuthenticationMiddleware({
       users: createUserRepository(),
       sessions: createSessionRepository(),
       tokenService: createTokenService(),
-      ...(createTenantContextRepositories() as any),
+      authorization,
+      ...(tenantRepositories as any),
     });
     app.use((req, _res, next) => {
       req.context = {
@@ -170,10 +176,99 @@ describe('authorization middleware', () => {
     expect(allowed.status).toBe(200);
   });
 
+  it('binds restaurant-scoped sessions to the current assignment and rejects stale or forged restaurant headers', async () => {
+    let assignedRestaurantId = 'restaurant-1';
+    const users = createUserRepository();
+    const organizations = { findById: jest.fn().mockResolvedValue({ id: 'org-1' }) };
+    const workspaces = {
+      findById: jest.fn().mockImplementation(async (id: string) =>
+        id === 'workspace-1' || id === 'workspace-2' ? { id, organizationId: 'org-1' } : null),
+    };
+    const restaurants = {
+      findById: jest.fn().mockImplementation(async (id: string) =>
+        id === 'restaurant-1' ? { id, workspaceId: 'workspace-1' } :
+          id === 'restaurant-2' ? { id, workspaceId: 'workspace-2' } : null),
+    };
+    const outlets = { findById: jest.fn().mockResolvedValue(null) };
+    const authorization = createAuthorizationService({
+      users,
+      assignments: {
+        listByUser: jest.fn().mockImplementation(async () => [{
+          assignment: { id: 'restaurant-assignment', scopeType: 'RESTAURANT', scopeId: assignedRestaurantId },
+          role: { id: 'restaurant-role', status: 'ACTIVE' },
+        }]),
+      },
+      rolePermissions: {
+        listByRole: jest.fn().mockResolvedValue([{
+          permission: {
+            id: 'restaurant-read',
+            code: 'orders.read.restaurant',
+            name: 'Read orders',
+            description: null,
+            domain: 'orders',
+            action: 'READ',
+            scope: 'RESTAURANT',
+            status: 'ACTIVE',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            deletedAt: null,
+          },
+        }]),
+      },
+      organizations,
+      workspaces,
+      restaurants,
+      outlets,
+    } as any);
+    const authMiddleware = createAuthenticationMiddleware({
+      users,
+      sessions: createSessionRepository(),
+      tokenService: createTokenService(),
+      authorization,
+      workspaces: workspaces as any,
+      restaurants: restaurants as any,
+      outlets: outlets as any,
+    });
+    const app = express();
+    app.use((req, _res, next) => {
+      req.context = {
+        requestId: 'request-1',
+        correlationId: 'correlation-1',
+        organizationId: req.header('X-Organization-Id'),
+        workspaceId: req.header('X-Workspace-Id'),
+        restaurantId: req.header('X-Restaurant-Id'),
+        outletId: req.header('X-Outlet-Id'),
+      };
+      next();
+    });
+    app.get('/records', authMiddleware, (req: Request, res: Response) =>
+      res.status(200).json({ restaurantId: req.context?.restaurantId }),
+    );
+    app.use(createErrorMiddleware({ error: jest.fn(), warn: jest.fn() } as any));
+
+    const requestFor = (workspaceId: string, restaurantId: string) =>
+      request(app).get('/records')
+        .set('Authorization', 'Bearer valid-token')
+        .set('X-Organization-Id', 'org-1')
+        .set('X-Workspace-Id', workspaceId)
+        .set('X-Restaurant-Id', restaurantId);
+
+    const allowed = await requestFor('workspace-1', 'restaurant-1');
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.restaurantId).toBe('restaurant-1');
+
+    const forged = await requestFor('workspace-2', 'restaurant-2');
+    expect(forged.status).toBe(403);
+
+    assignedRestaurantId = 'restaurant-2';
+    const stale = await requestFor('workspace-1', 'restaurant-1');
+    expect(stale.status).toBe(403);
+  });
+
   it('allows an authorized scoped request and denies sibling scope access', async () => {
     const app = express();
     const authorization = createAuthorizationService(createAuthorizationDeps());
-    const authMiddleware = createAuthenticationMiddleware({ users: createUserRepository(), sessions: createSessionRepository(), tokenService: createTokenService() });
+    const authMiddleware = createAuthenticationMiddleware({ users: createUserRepository(), sessions: createSessionRepository(), tokenService: createTokenService(), authorization });
     app.get('/restaurants', authMiddleware, createAuthorizationMiddleware(authorization, {
       capability: (req: Request) => req.query['workspaceId'] ? { domain: 'restaurants', action: 'READ', scope: 'WORKSPACE' } : { domain: 'restaurants', action: 'READ', scope: 'ORGANIZATION' },
       resolveScope: (req: Request) => typeof req.query['workspaceId'] === 'string' ? { scopeType: 'WORKSPACE', scopeId: req.query['workspaceId'] } : { scopeType: 'ORGANIZATION', scopeId: 'org-1' },
@@ -231,6 +326,7 @@ describe('authorization middleware', () => {
       users: createUserRepository(),
       sessions: createSessionRepository(),
       tokenService: createTokenService(),
+      authorization,
       ...(outletRepositories as any),
     });
     const app = express();
@@ -260,10 +356,109 @@ describe('authorization middleware', () => {
     expect(forgedSibling.body.error.code).toBe('FORBIDDEN');
   });
 
+  it('requires an outlet selection when an outlet-only user has multiple authorized outlets', async () => {
+    const restaurants = {
+      findById: jest.fn().mockResolvedValue({ id: 'restaurant-1', workspaceId: 'workspace-1' }),
+    };
+    const workspaces = {
+      findById: jest.fn().mockResolvedValue({ id: 'workspace-1', organizationId: 'org-1' }),
+    };
+    const outlets = {
+      findById: jest.fn().mockImplementation(async (id: string) =>
+        ['outlet-1', 'outlet-2', 'outlet-3'].includes(id)
+          ? { id, restaurantId: 'restaurant-1' }
+          : null),
+    };
+    const authorization = createAuthorizationService({
+      ...createAuthorizationDeps(),
+      assignments: {
+        listByUser: jest.fn().mockResolvedValue([
+          { assignment: { id: 'assignment-outlet-a1', scopeType: 'OUTLET', scopeId: 'outlet-1' }, role: { id: 'role-outlet-a1', status: 'ACTIVE' } },
+          { assignment: { id: 'assignment-outlet-a2', scopeType: 'OUTLET', scopeId: 'outlet-2' }, role: { id: 'role-outlet-a2', status: 'ACTIVE' } },
+        ]),
+      },
+      rolePermissions: {
+        listByRole: jest.fn().mockResolvedValue([{
+          permission: {
+            id: 'permission-outlet-read',
+            code: 'orders.read.outlet',
+            name: 'Read orders',
+            description: null,
+            domain: 'orders',
+            action: 'READ',
+            scope: 'OUTLET',
+            status: 'ACTIVE',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            deletedAt: null,
+          },
+        }]),
+      },
+      restaurants,
+      workspaces,
+      outlets,
+    } as any);
+    const authMiddleware = createAuthenticationMiddleware({
+      users: createUserRepository(),
+      sessions: createSessionRepository(),
+      tokenService: createTokenService(),
+      authorization,
+      restaurants: restaurants as any,
+      workspaces: workspaces as any,
+      outlets: outlets as any,
+    });
+    const app = express();
+    app.use((req, _res, next) => {
+      req.context = {
+        requestId: 'request-1',
+        correlationId: 'correlation-1',
+        organizationId: req.header('X-Organization-Id'),
+        workspaceId: req.header('X-Workspace-Id'),
+        restaurantId: req.header('X-Restaurant-Id'),
+        outletId: req.header('X-Outlet-Id'),
+      };
+      next();
+    });
+    app.get('/orders', authMiddleware, (req: Request, res: Response) =>
+      res.status(200).json({ outletId: req.context?.outletId ?? null }),
+    );
+    app.get('/auth/context-options', authMiddleware, (req: Request, res: Response) =>
+      res.status(200).json({ restaurantId: req.context?.restaurantId ?? null }),
+    );
+    app.use(createErrorMiddleware({ error: jest.fn(), warn: jest.fn() } as any));
+    const headers = {
+      Authorization: 'Bearer valid-token',
+      'X-Organization-Id': 'org-1',
+      'X-Workspace-Id': 'workspace-1',
+      'X-Restaurant-Id': 'restaurant-1',
+    };
+
+    const options = await request(app).get('/auth/context-options').set(headers);
+    expect(options.status).toBe(200);
+    expect(options.body.restaurantId).toBe('restaurant-1');
+
+    const needsSelection = await request(app).get('/orders').set(headers);
+    expect(needsSelection.status).toBe(400);
+    expect(needsSelection.body.error.code).toBe('INVALID_AUTHORIZATION_SCOPE');
+
+    const authorizedOutlet = await request(app)
+      .get('/orders')
+      .set({ ...headers, 'X-Outlet-Id': 'outlet-1' });
+    expect(authorizedOutlet.status).toBe(200);
+    expect(authorizedOutlet.body.outletId).toBe('outlet-1');
+    expect(authorizedOutlet.body.outletId).toBe('outlet-1');
+
+    const unassignedOutlet = await request(app)
+      .get('/orders')
+      .set({ ...headers, 'X-Outlet-Id': 'outlet-3' });
+    expect(unassignedOutlet.status).toBe(403);
+    expect(unassignedOutlet.body.error.code).toBe('FORBIDDEN');
+  });
+
   it('enforces settings capability with scoped restaurant access', async () => {
     const app = express();
     const authorization = createAuthorizationService(createSettingsAuthorizationDeps());
-    const authMiddleware = createAuthenticationMiddleware({ users: createUserRepository(), sessions: createSessionRepository(), tokenService: createTokenService() });
+    const authMiddleware = createAuthenticationMiddleware({ users: createUserRepository(), sessions: createSessionRepository(), tokenService: createTokenService(), authorization });
     app.get('/settings/restaurant-1', authMiddleware, createAuthorizationMiddleware(authorization, {
       capability: { domain: 'settings', action: 'UPDATE', scope: 'RESTAURANT' },
       resolveScope: () => ({ scopeType: 'RESTAURANT', scopeId: 'restaurant-1' }),

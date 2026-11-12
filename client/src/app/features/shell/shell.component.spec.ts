@@ -140,6 +140,10 @@ describe('ShellComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+    const breadcrumbLabels = () => Array.from(
+      fixture.nativeElement.querySelectorAll('.breadcrumbs li') as NodeListOf<HTMLElement>,
+      (item) => item.textContent?.trim(),
+    );
 
     expect(requestedScopes).toContain('RESTAURANT:restaurant-1');
     expect(requestedScopes).not.toContain('OUTLET:outlet-1');
@@ -148,6 +152,14 @@ describe('ShellComponent', () => {
     expect(fixture.nativeElement.querySelector('.breadcrumbs').textContent).toContain('Organization');
     expect(fixture.nativeElement.querySelector('.breadcrumbs').textContent).toContain('Restaurant');
     expect(fixture.nativeElement.querySelector('.breadcrumbs').textContent).not.toContain('organization-1');
+
+    fixture.componentInstance.routeUrl.set('/restaurant');
+    fixture.detectChanges();
+    expect(breadcrumbLabels()).toEqual(['DineMitra', 'Restaurants']);
+    expect(fixture.nativeElement.querySelector('.organization-context')?.textContent.trim()).toBe('DineMitra');
+    expect(fixture.nativeElement.querySelector('.context-label')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Organization-wide restaurant directory');
+    expect(fixture.nativeElement.querySelectorAll('.context-controls select').length).toBe(3);
 
     const firstOutletEvent = { target: { value: 'outlet-1' } } as unknown as Event;
     fixture.componentInstance.changeOutlet(firstOutletEvent);
@@ -168,5 +180,60 @@ describe('ShellComponent', () => {
 
     expect(requestedScopes).toContain('OUTLET:outlet-2');
     expect(fixture.nativeElement.querySelector('a[href="/customers"]')).toBeNull();
+
+    const authorizedOptions = {
+      organizations: tenant.organizations(),
+      workspaces: tenant.workspaces(),
+      restaurants: tenant.authorizedRestaurants(),
+      outlets: tenant.authorizedOutlets(),
+    };
+    tenant.setContextOptions({
+      ...authorizedOptions,
+      restaurantBoundRestaurantId: 'restaurant-1',
+    });
+    tenant.selectOutlet('outlet-2');
+    fixture.componentInstance.routeUrl.set('/dashboard');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.organization-context')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.restaurant-bound-context')?.textContent).toContain('Assigned restaurant: Restaurant');
+    expect(fixture.nativeElement.querySelectorAll('.context-controls select').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.context-reset')).toBeNull();
+    expect(breadcrumbLabels()).toEqual(['Restaurant', 'Outlet 2', 'Dashboard']);
+
+    tenant.selectOutlet('outlet-1');
+    tenant.setContextOptions({
+      ...authorizedOptions,
+      outlets: [authorizedOptions.outlets[0]],
+      restaurantBoundRestaurantId: 'restaurant-1',
+    });
+    fixture.componentInstance.routeUrl.set('/dashboard');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.context-controls select').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('.outlet-context')?.textContent).toContain('Outlet: Outlet 1');
+    expect(breadcrumbLabels()).toEqual(['Restaurant', 'Outlet 1', 'Dashboard']);
+
+    tenant.setContextOptions({
+      ...authorizedOptions,
+      restaurantBoundRestaurantId: null,
+    });
+
+    loadedScopes.add('ORGANIZATION:organization-1');
+    grants.set(new Map([
+      ['ORGANIZATION:organization-1', [{ domain: 'restaurants', action: 'READ', scope: 'ORGANIZATION' }]],
+    ]));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.isPlatformAdmin()).toBeTrue();
+    fixture.componentInstance.routeUrl.set('/restaurant');
+    fixture.detectChanges();
+    expect(breadcrumbLabels()).toEqual(['DineMitra', 'Restaurants']);
+    expect(fixture.nativeElement.querySelector('.organization-context')?.textContent.trim()).toBe('DineMitra');
+    expect(fixture.nativeElement.querySelector('.context-label')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.context-controls select').length).toBe(0);
+
+    fixture.componentInstance.profileOpen = true;
+    fixture.detectChanges();
+    const profileDropdown = fixture.nativeElement.querySelector('.profile-dropdown') as HTMLElement;
+    expect(profileDropdown.textContent).toContain('Test User');
+    expect(profileDropdown.textContent).not.toContain('user@example.test');
   });
 });

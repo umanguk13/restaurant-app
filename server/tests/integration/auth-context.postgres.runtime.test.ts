@@ -117,6 +117,7 @@ acceptance('051-R PostgreSQL auth, capability, and tenant acceptance', () => {
         organizationId: identity.organizationA,
         restaurantIds: [identity.restaurantA, identity.restaurantA2],
         outletIds: [identity.outletA1, identity.outletA2, identity.outletA3],
+        restaurantBoundRestaurantId: null,
         expectedCapability: { domain: 'outlets', action: 'READ', scope: 'RESTAURANT' },
       },
       {
@@ -127,6 +128,7 @@ acceptance('051-R PostgreSQL auth, capability, and tenant acceptance', () => {
         organizationId: identity.organizationA,
         restaurantIds: [identity.restaurantA],
         outletIds: [identity.outletA1],
+        restaurantBoundRestaurantId: identity.restaurantA,
         expectedCapability: { domain: 'outlets', action: 'READ', scope: 'OUTLET' },
       },
       {
@@ -137,6 +139,7 @@ acceptance('051-R PostgreSQL auth, capability, and tenant acceptance', () => {
         organizationId: identity.organizationA,
         restaurantIds: [identity.restaurantA],
         outletIds: [identity.outletA2],
+        restaurantBoundRestaurantId: identity.restaurantA,
         expectedCapability: { domain: 'outlets', action: 'READ', scope: 'OUTLET' },
       },
       {
@@ -147,6 +150,7 @@ acceptance('051-R PostgreSQL auth, capability, and tenant acceptance', () => {
         organizationId: identity.organizationA,
         restaurantIds: [identity.restaurantA],
         outletIds: [identity.outletA1],
+        restaurantBoundRestaurantId: identity.restaurantA,
         expectedCapability: { domain: 'settings', action: 'READ', scope: 'OUTLET' },
       },
       {
@@ -157,6 +161,7 @@ acceptance('051-R PostgreSQL auth, capability, and tenant acceptance', () => {
         organizationId: identity.organizationB,
         restaurantIds: [identity.restaurantB],
         outletIds: [identity.outletB1],
+        restaurantBoundRestaurantId: null,
         expectedCapability: { domain: 'outlets', action: 'READ', scope: 'RESTAURANT' },
       },
       {
@@ -167,6 +172,7 @@ acceptance('051-R PostgreSQL auth, capability, and tenant acceptance', () => {
         organizationId: identity.organizationA,
         restaurantIds: [identity.restaurantA],
         outletIds: [identity.outletA1, identity.outletA2],
+        restaurantBoundRestaurantId: identity.restaurantA,
         expectedCapability: { domain: 'settings', action: 'UPDATE', scope: 'RESTAURANT' },
       },
     ];
@@ -189,10 +195,28 @@ acceptance('051-R PostgreSQL auth, capability, and tenant acceptance', () => {
       expect(options.body.data.organizations.map((item: { id: string }) => item.id)).toEqual([item.organizationId]);
       expect(options.body.data.restaurants.map((item: { id: string }) => item.id).sort()).toEqual([...item.restaurantIds].sort());
       expect(options.body.data.outlets.map((item: { id: string }) => item.id).sort()).toEqual([...item.outletIds].sort());
+      expect(options.body.data.restaurantBoundRestaurantId).toBe(item.restaurantBoundRestaurantId);
       expect(options.body.data.organizations).not.toContainEqual(expect.objectContaining({
         id: item.organizationId === identity.organizationA ? identity.organizationB : identity.organizationA,
       }));
     }
+
+    const forgedOutletContext = await request(app)
+      .get('/api/v1/auth/context-options')
+      .set('Authorization', `Bearer ${outletA1Token}`)
+      .set('X-Organization-Id', identity.organizationA)
+      .set('X-Workspace-Id', identity.workspaceA)
+      .set('X-Restaurant-Id', identity.restaurantA)
+      .set('X-Outlet-Id', identity.outletA2);
+    expect(forgedOutletContext.status).toBe(403);
+
+    const forgedRestaurantContext = await request(app)
+      .get('/api/v1/auth/context-options')
+      .set('Authorization', `Bearer ${restaurantAToken}`)
+      .set('X-Organization-Id', identity.organizationA)
+      .set('X-Workspace-Id', identity.workspaceA)
+      .set('X-Restaurant-Id', identity.restaurantA2);
+    expect(forgedRestaurantContext.status).toBe(403);
   });
 
   it('persists authorized restaurant and outlet administration while enforcing parent tenant scopes', async () => {

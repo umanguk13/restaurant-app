@@ -31,7 +31,7 @@ describe('AdminComponent', () => {
     workspaceId: jasmine.Spy;
     restaurantId: jasmine.Spy;
     optionsError: jasmine.Spy;
-    contextChanged$: Subject<never>;
+    contextChanged$: Subject<void>;
   };
 
   beforeEach(() => {
@@ -61,21 +61,23 @@ describe('AdminComponent', () => {
       data: [],
       pagination: { page: 1, pageSize: 100, total: 0, totalPages: 1 },
     }));
-    capabilities = jasmine.createSpyObj<CapabilityService>('CapabilityService', ['can', 'canForScope', 'loadForCurrentContext']);
+    capabilities = jasmine.createSpyObj<CapabilityService>('CapabilityService', ['can', 'canForScope', 'canAtScope', 'loadForScope', 'loadForCurrentContext']);
     capabilities.can.and.returnValue(true);
     capabilities.canForScope.and.returnValue(true);
+    capabilities.canAtScope.and.returnValue(true);
+    capabilities.loadForScope.and.returnValue(of(true));
     capabilities.loadForCurrentContext.and.returnValue(of(true));
     tenant = {
       context: jasmine.createSpy('context').and.returnValue({
         organizationId: 'organization-1', workspaceId: 'workspace-1', restaurantId: 'restaurant-1', outletId: null,
       }),
       organization: jasmine.createSpy('organization').and.returnValue({ id: 'organization-1', name: 'Authorized Organization' }),
-      workspaces: jasmine.createSpy('workspaces').and.returnValue([{ id: 'workspace-1', name: 'Authorized Workspace' }]),
+      workspaces: jasmine.createSpy('workspaces').and.returnValue([{ id: 'workspace-1', name: 'Authorized Workspace', organizationId: 'organization-1', status: 'ACTIVE' }]),
       restaurants: jasmine.createSpy('restaurants').and.returnValue([{ id: 'restaurant-1', name: 'Authorized Restaurant' }]),
       workspaceId: jasmine.createSpy('workspaceId').and.returnValue('workspace-1'),
       restaurantId: jasmine.createSpy('restaurantId').and.returnValue('restaurant-1'),
       optionsError: jasmine.createSpy('optionsError').and.returnValue(null),
-      contextChanged$: new Subject<never>(),
+      contextChanged$: new Subject<void>(),
     };
     TestBed.configureTestingModule({
       imports: [AdminComponent],
@@ -100,7 +102,6 @@ describe('AdminComponent', () => {
       sortBy: 'name',
       sortOrder: 'asc',
       organizationId: 'organization-1',
-      workspaceId: 'workspace-1',
     });
     expect(component.restaurants()).toEqual([]);
     expect(component.loading()).toBeFalse();
@@ -110,6 +111,33 @@ describe('AdminComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('No restaurants are available in this authorized scope.');
+    expect(fixture.nativeElement.querySelector('.eyebrow').textContent).toContain('DineMitra');
+    expect(fixture.nativeElement.textContent).toContain('All restaurants across DineMitra');
+    expect(fixture.nativeElement.textContent).not.toContain('Authorized Organization');
+  });
+
+  it('loads the organization-wide list without requiring a selected location', () => {
+    tenant.context.and.returnValue({
+      organizationId: 'organization-1', workspaceId: null, restaurantId: null, outletId: null,
+    });
+    tenant.workspaceId.and.returnValue(null);
+    tenant.restaurantId.and.returnValue(null);
+    api.listRestaurants.calls.reset();
+
+    component.loadCurrentView();
+    fixture.detectChanges();
+
+    expect(api.listRestaurants).toHaveBeenCalledOnceWith({
+      page: 1, pageSize: 20, sortBy: 'name', sortOrder: 'asc', organizationId: 'organization-1',
+    });
+    expect(component.error()).toBeNull();
+    expect(component.loading()).toBeFalse();
+    expect(component.canCreateRestaurant()).toBeTrue();
+    const createButton: HTMLButtonElement = fixture.nativeElement.querySelector('.header-actions .primary-btn');
+    expect(createButton.disabled).toBeFalse();
+    expect(fixture.nativeElement.textContent).not.toContain('Select an authorized workspace in the application context');
+    expect(fixture.nativeElement.textContent).toContain('No restaurants are available in this authorized scope.');
+    expect(fixture.nativeElement.textContent).not.toContain('Select an authorized location');
   });
 
   it('renders restaurant list data returned by the administration API', () => {
@@ -240,7 +268,7 @@ describe('AdminComponent', () => {
     expect(component.saving()).toBeFalse();
   });
 
-  it('rejects direct restaurant creation without a selected workspace before submitting', () => {
+  it('requires a workspace in the form, not the global application context, before submitting', () => {
     tenant.workspaceId.and.returnValue(null);
     tenant.context.and.returnValue({
       organizationId: 'organization-1',
@@ -253,7 +281,7 @@ describe('AdminComponent', () => {
     component.saveRestaurant();
 
     expect(api.createRestaurant).not.toHaveBeenCalled();
-    expect(component.error()).toBe('Select an authorized workspace before creating a restaurant.');
+    expect(component.error()).toBe('Choose a workspace where you have permission to create a restaurant.');
     expect(component.saving()).toBeFalse();
   });
 
@@ -466,11 +494,118 @@ describe('AdminComponent', () => {
   });
 
   it('disables restaurant creation for users without the create capability', () => {
-    capabilities.can.and.returnValue(false);
+    capabilities.canForScope.and.returnValue(false);
+    capabilities.canAtScope.and.returnValue(false);
     fixture.detectChanges();
 
     const createButton = fixture.nativeElement.querySelector('.header-actions .primary-btn') as HTMLButtonElement;
     expect(component.canCreateRestaurant()).toBeFalse();
     expect(createButton.disabled).toBeTrue();
+  });
+
+  it('lets organization administrators choose the parent workspace without changing the global context', async () => {
+    tenant.workspaceId.and.returnValue(null);
+    tenant.restaurantId.and.returnValue(null);
+    tenant.context.and.returnValue({
+      organizationId: 'organization-1', workspaceId: null, restaurantId: null, outletId: null,
+    });
+    tenant.workspaces.and.returnValue([
+      { id: 'workspace-1', name: 'First Workspace', organizationId: 'organization-1', status: 'ACTIVE' },
+      { id: 'workspace-2', name: 'Second Workspace', organizationId: 'organization-1', status: 'ACTIVE' },
+      { id: 'foreign-workspace', name: 'Other Organization', organizationId: 'organization-2', status: 'ACTIVE' },
+      { id: 'inactive-workspace', name: 'Inactive Workspace', organizationId: 'organization-1', status: 'INACTIVE' },
+    ]);
+    router.url = '/restaurant/new';
+    component.syncRoute();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('select[name="restaurantWorkspace"]');
+    expect([...select.options].map((option) => option.value)).toEqual(['', 'workspace-1', 'workspace-2']);
+    expect(component.canSubmitRestaurantCreation()).toBeFalse();
+    select.value = 'workspace-2';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(component.restaurantDraft().workspaceId).toBe('workspace-2');
+    expect(component.canSubmitRestaurantCreation()).toBeTrue();
+    expect(tenant.context().workspaceId).toBeNull();
+    expect(capabilities.canAtScope).toHaveBeenCalledWith(
+      { domain: 'restaurants', action: 'CREATE', scope: 'WORKSPACE' }, 'ORGANIZATION', 'organization-1',
+    );
+    api.createRestaurant.and.returnValue(throwError(() => new Error('test failure')));
+    component.saveRestaurant();
+    expect(api.createRestaurant).toHaveBeenCalledWith(jasmine.objectContaining({ workspaceId: 'workspace-2' }));
+    expect(component.saving()).toBeFalse();
+  });
+
+  it('keeps workspace-scoped creators limited to their selected authorized workspace', () => {
+    capabilities.canAtScope.and.returnValue(false);
+    capabilities.canForScope.and.callFake((required, id) =>
+      required.domain === 'restaurants' && required.action === 'CREATE' && id === 'workspace-1');
+    tenant.workspaces.and.returnValue([
+      { id: 'workspace-1', name: 'First', organizationId: 'organization-1', status: 'ACTIVE' },
+      { id: 'workspace-2', name: 'Second', organizationId: 'organization-1', status: 'ACTIVE' },
+    ]);
+    router.url = '/restaurant/new';
+    component.syncRoute();
+    expect(component.creatableWorkspaces().map((workspace) => workspace.id)).toEqual(['workspace-1']);
+    component.setRestaurantField('workspaceId', 'workspace-2');
+    component.saveRestaurant();
+    expect(api.createRestaurant).not.toHaveBeenCalled();
+    expect(component.error()).toContain('permission');
+  });
+
+  it('blocks tampered workspace IDs even when the viewer has organization creation access', () => {
+    router.url = '/restaurant/new';
+    component.syncRoute();
+    component.setRestaurantField('workspaceId', 'not-an-authorized-workspace');
+    component.saveRestaurant();
+    expect(api.createRestaurant).not.toHaveBeenCalled();
+    expect(component.canSubmitRestaurantCreation()).toBeFalse();
+    expect(component.error()).toContain('permission');
+  });
+
+  it('disables direct-entry form editing and submission when CREATE is denied', () => {
+    capabilities.canAtScope.and.returnValue(false);
+    capabilities.canForScope.and.returnValue(false);
+    router.url = '/restaurant/new';
+    component.syncRoute();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('fieldset').disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('button[form="admin-record-form"]').disabled).toBeTrue();
+    component.saveRestaurant();
+    expect(api.createRestaurant).not.toHaveBeenCalled();
+    expect(component.error()).toContain('permission');
+  });
+
+  it('explains why creation is unavailable when there are no authorized workspaces', () => {
+    tenant.workspaces.and.returnValue([]);
+    fixture.detectChanges();
+    expect(component.canCreateRestaurant()).toBeFalse();
+    expect(fixture.nativeElement.textContent).toContain('No authorized workspace is available');
+  });
+
+  it('keeps creation disabled while permissions load and surfaces a failed capability check', () => {
+    const pending = new Subject<boolean>();
+    capabilities.loadForScope.and.returnValue(pending);
+    tenant.contextChanged$.next();
+    fixture.detectChanges();
+    expect(component.canCreateRestaurant()).toBeFalse();
+    expect(fixture.nativeElement.textContent).toContain('Checking restaurant creation permissions');
+    pending.next(false);
+    pending.complete();
+    fixture.detectChanges();
+    expect(component.canCreateRestaurant()).toBeFalse();
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('could not be verified');
+  });
+
+  it('handles synchronous API validation failures without getting stuck in a saving state', () => {
+    router.url = '/restaurant/new';
+    component.syncRoute();
+    api.createRestaurant.and.throwError('Invalid parent');
+    component.saveRestaurant();
+    expect(component.saving()).toBeFalse();
+    expect(component.success()).toBeNull();
+    expect(component.error()).not.toBeNull();
   });
 });
